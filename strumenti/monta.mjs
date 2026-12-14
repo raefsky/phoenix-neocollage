@@ -38,6 +38,9 @@ const fileApp = [
   ...elenco('icone', (f) => /\.(png|svg)$/.test(f)),
   ...elenco('caratteri', (f) => f.endsWith('.woff2')),
   ...elenco('caratteri/licenze', (f) => f.endsWith('.txt')),
+  'motore/motore.js',
+  ...elenco('modelli', (f) => /\.(json|bin)$/.test(f)),
+  ...elenco('modelli/licenze', (f) => f.endsWith('.txt')),
 ];
 
 const impronta = createHash('sha256');

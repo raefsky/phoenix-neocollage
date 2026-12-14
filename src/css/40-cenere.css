@@ -57,7 +57,32 @@
   transition: left .3s;
 }
 
+/* L'occhio: la brace che sta guardando, la parte importante, la nuvoletta */
+.brace.guardata::after {
+  content: ''; position: absolute; inset: 0; border-radius: 2px; pointer-events: none;
+  background: linear-gradient(100deg, transparent 30%, rgba(255, 236, 190, .35) 50%, transparent 70%) no-repeat;
+  background-size: 250% 100%; animation: occhiata 1.4s ease-in-out infinite;
+}
+@keyframes occhiata { from { background-position: 120% 0; } to { background-position: -20% 0; } }
+.brace .parte {
+  position: absolute; border: 2px dashed rgba(255, 214, 130, .95); border-radius: 3px; pointer-events: none;
+  box-shadow: 0 0 0 1px rgba(26, 20, 18, .6); opacity: 0; transition: opacity .25s;
+}
+.brace:hover .parte, .brace:focus-visible .parte { opacity: 1; }
+.brace.spenta .parte { display: none; }
+.cenere > .sguardo {
+  position: fixed; z-index: 5; margin: 0; max-width: 22rem; padding: .55rem .8rem;
+  background: rgba(26, 20, 18, .96); color: var(--pergamena); border: 1px solid rgba(255, 198, 90, .55);
+  border-radius: 10px; font-size: .95rem; line-height: 1.4; pointer-events: none;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .55);
+}
+.sguardo strong { font-weight: 500; color: var(--oro); }
+.occhio-stato { margin: .25rem 0 0; color: var(--cenere); font-size: .95rem; }
+.occhio-stato:empty { display: none; }
+
 @media (prefers-reduced-motion: reduce) {
   .brace, .brace img, .brace.spenta.soffio img { animation: none; transition: none; }
+  .brace.guardata::after { animation: none; background: rgba(255, 236, 190, .12); }
+  .brace .parte { transition: none; }
   .misura-segno { transition: none; }
 }

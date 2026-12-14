@@ -59,6 +59,8 @@ Le foto di prova sono disegnate dal codice in `strumenti/foto-prova.mjs`: quindi
 
 I modelli di intelligenza artificiale girano nel motore scritto in `motore/motore.js`, senza librerie, in un lavoratore a parte. Stanno in `modelli/`: da dove vengono, la licenza e come rifarli dal file originale sono in `modelli/LEGGIMI.md`. Il motore è stato confrontato con l'interprete ufficiale di TensorFlow Lite: con i pesi a 32 bit la differenza più grande è 3 su 10 milioni, con i pesi a 16 bit resta sotto 2 su mille.
 
-La pagina `prototipi/occhio.html` mette a confronto i due modelli sulle foto di una cartella. `prova-occhio.mjs` la prova con le foto disegnate: i modelli, fatti per le foto vere, lì non riconoscono quasi niente, quindi la prova controlla che rispondano e che niente esca dal computer, non che cosa rispondono.
+Nell'app l'occhio si prepara in `src/js/45-occhio.js`: due lavoratori, ciascuno con i tre modelli, guardano le braci appena cadute. Per ogni foto il motore trova i volti, che cosa mostra (modello A), persone, animali e oggetti (modello B), la nitidezza, la luce, la parte importante e un'impronta per i doppioni. I giudizi che dipendono da tutte le foto insieme, come «mossa» o «quasi uguale», si fanno nella pagina. I temi del modello A raccolgono le sue 1000 categorie in una trentina di cose da dire a parole.
+
+La pagina `prototipi/occhio.html` mette a confronto i due modelli sulle foto di una cartella. `prova-occhio.mjs` prova la pagina e l'occhio nell'app con le foto disegnate: i volti, la foto mossa, le due quasi uguali e la luce si trovano anche lì; i modelli A e B, fatti per le foto vere, sui disegni non riconoscono quasi niente, quindi per loro la prova controlla che rispondano, non che cosa rispondono.
 
 Serve solo Node per montare. Per icone e prove servono Playwright e Chromium.

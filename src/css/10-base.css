@@ -1,0 +1,27 @@
+@font-face { font-family: 'Marcellus'; font-weight: 400; font-display: swap; src: url('caratteri/marcellus-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Jost'; font-weight: 400; font-display: swap; src: url('caratteri/jost-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Jost'; font-weight: 500; font-display: swap; src: url('caratteri/jost-latin-500-normal.woff2') format('woff2'); }
+
+/* I cinque colori (decisione N4) */
+:root {
+  color-scheme: dark;
+  --brace: #1a1412;
+  --pergamena: #f6e9d8;
+  --cenere: #bfae99;
+  --oro: #ffc65a;
+  --fuoco: #ff6a2a;
+  --titoli: 'Marcellus', Georgia, serif;
+  --frasi: 'Jost', system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--brace);
+  color: var(--pergamena);
+  font: 400 1.125rem/1.55 var(--frasi);
+  overflow: hidden;
+}
+h1, h2, h3 { font-family: var(--titoli); font-weight: 400; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--oro); outline-offset: 4px; border-radius: 6px; }

@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phoenix NeoCollage</title>
+<meta name="description" content="Phoenix NeoCollage trasforma una raccolta di foto in un collage unico. Le foto restano sul tuo computer.">
+<meta name="theme-color" content="#1a1412">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone/icona.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icone/phoenix-180.png">
+<link rel="preload" href="caratteri/marcellus-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="caratteri/jost-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face { font-family: 'Marcellus'; font-weight: 400; font-display: swap; src: url('caratteri/marcellus-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Jost'; font-weight: 400; font-display: swap; src: url('caratteri/jost-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Jost'; font-weight: 500; font-display: swap; src: url('caratteri/jost-latin-500-normal.woff2') format('woff2'); }
+
+/* I cinque colori (decisione N4) */
+:root {
+  color-scheme: dark;
+  --brace: #1a1412;
+  --pergamena: #f6e9d8;
+  --cenere: #bfae99;
+  --oro: #ffc65a;
+  --fuoco: #ff6a2a;
+  --titoli: 'Marcellus', Georgia, serif;
+  --frasi: 'Jost', system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--brace);
+  color: var(--pergamena);
+  font: 400 1.125rem/1.55 var(--frasi);
+  overflow: hidden;
+}
+h1, h2, h3 { font-family: var(--titoli); font-weight: 400; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--oro); outline-offset: 4px; border-radius: 6px; }
+
+/* Il cielo dietro a tutto */
+.cielo { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* La soglia: la prima cosa che si vede */
+.soglia {
+  position: relative;
+  min-height: 100%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center;
+  padding: 2rem 1.5rem 6rem;
+}
+.soglia-logo { width: 112px; height: 112px; filter: drop-shadow(0 0 28px rgba(255, 106, 42, .35)); }
+.soglia h1 { font-size: clamp(2.2rem, 6vw, 3.6rem); margin: 1.2rem 0 .3rem; letter-spacing: .02em; }
+.soglia-frase { font-size: 1.3rem; margin: 0 0 1.4rem; color: var(--oro); }
+.soglia-nota { max-width: 30rem; margin: 0; color: var(--cenere); }
+
+.piede { position: fixed; right: 1.25rem; bottom: 1.25rem; }
+.tasto-info, .tasto {
+  background: transparent;
+  border: 1px solid rgba(255, 198, 90, .55);
+  color: var(--oro);
+  border-radius: 999px;
+  padding: .45rem 1.1rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.tasto-info:hover, .tasto:hover { background: rgba(255, 198, 90, .12); }
+
+/* La scheda delle informazioni */
+.scheda {
+  max-width: 34rem; width: calc(100% - 2rem);
+  background: #241c19; color: var(--pergamena);
+  border: 1px solid rgba(255, 198, 90, .35); border-radius: 14px;
+  padding: 1.6rem 1.8rem 1.4rem;
+}
+.scheda::backdrop { background: rgba(10, 7, 6, .7); }
+.scheda h2 { margin: 0; font-size: 1.8rem; }
+.scheda h3 { margin: 1.2rem 0 .2rem; font-size: 1.2rem; color: var(--oro); }
+.scheda p { margin: 0; }
+.scheda-versione { color: var(--cenere); }
+.scheda form { margin-top: 1.4rem; text-align: right; }
+.percorso { font-family: ui-monospace, monospace; font-size: .95em; }
+</style>
+</head>
+<body>
+
+<canvas class="cielo" id="cielo" aria-hidden="true"></canvas>
+
+<main class="soglia">
+  <img class="soglia-logo" src="icone/icona.svg" alt="" width="112" height="112">
+  <h1>Phoenix NeoCollage</h1>
+  <p class="soglia-frase">Qui nascerà il cielo delle tue foto.</p>
+  <p class="soglia-nota">Per ora l'app sa solo aprirsi, anche senza internet. Le foto arriveranno con la prossima tappa.</p>
+</main>
+
+<footer class="piede">
+  <button type="button" class="tasto-info" id="cmd-info">Informazioni</button>
+</footer>
+
+<dialog class="scheda" id="scheda-info" aria-labelledby="titolo-info">
+  <h2 id="titolo-info">Phoenix NeoCollage</h2>
+  <p class="scheda-versione">Versione 0.1.0</p>
+  <h3>Le tue foto</h3>
+  <p>Le foto restano sul tuo computer. L'app non le invia a nessuno: non c'è un server e non serve un account. Le foto originali non si toccano mai.</p>
+  <h3>Licenza</h3>
+  <p>Phoenix NeoCollage si può usare, studiare e modificare liberamente, ma non per guadagnarci: vale la licenza PolyForm Noncommercial 1.0.0. Il nome e il logo restano dell'autore. Chi cambia l'app e la distribuisce deve darle un altro nome e un altro logo.</p>
+  <h3>Caratteri</h3>
+  <p>Marcellus e Jost, con la licenza SIL Open Font License 1.1. I testi delle licenze sono nella cartella <span class="percorso">caratteri/licenze</span>.</p>
+  <form method="dialog"><button class="tasto" id="cmd-chiudi-info">Chiudi</button></form>
+</dialog>
+
+<script>
+(() => {
+'use strict';
+// ---- 10-avvio.js
+// Dopo la prima apertura l'app funziona anche senza internet.
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => { /* senza service worker l'app funziona lo stesso, solo non senza rete */ });
+  });
+}
+
+// Chi chiede al sistema meno movimento non vede animazioni.
+const menoMovimento = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+// ---- 20-cielo.js
+// Il cielo: stelle ferme, che brillano piano. Sempre le stesse, a ogni apertura.
+const tela = document.getElementById('cielo');
+const pennello = tela.getContext('2d');
+const stelle = [];
+{
+  let seme = 7;
+  const caso = () => { seme = (seme * 16807) % 2147483647; return seme / 2147483647; };
+  for (let i = 0; i < 160; i++) {
+    stelle.push({ x: caso(), y: caso(), r: 0.4 + caso() ** 3 * 1.6, luce: 0.25 + caso() * 0.6, fase: caso() * Math.PI * 2, passo: 0.4 + caso() * 0.9 });
+  }
+}
+
+function disegnaCielo(tempo) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = tela.clientWidth, h = tela.clientHeight;
+  if (tela.width !== Math.round(w * dpr) || tela.height !== Math.round(h * dpr)) {
+    tela.width = Math.round(w * dpr); tela.height = Math.round(h * dpr);
+  }
+  pennello.setTransform(dpr, 0, 0, dpr, 0, 0);
+  pennello.clearRect(0, 0, w, h);
+  // Un bagliore caldo in basso, come una brace sotto la cenere
+  const bagliore = pennello.createRadialGradient(w / 2, h * 1.1, 0, w / 2, h * 1.1, Math.max(w, h) * 0.7);
+  bagliore.addColorStop(0, 'rgba(255, 106, 42, 0.16)');
+  bagliore.addColorStop(1, 'rgba(255, 106, 42, 0)');
+  pennello.fillStyle = bagliore;
+  pennello.fillRect(0, 0, w, h);
+  for (const s of stelle) {
+    const brillio = menoMovimento.matches ? 1 : 0.75 + 0.25 * Math.sin(s.fase + tempo / 1000 * s.passo);
+    pennello.globalAlpha = s.luce * brillio;
+    pennello.fillStyle = s.r > 1.4 ? '#ffc65a' : '#f6e9d8';
+    pennello.beginPath();
+    pennello.arc(s.x * w, s.y * h, s.r, 0, Math.PI * 2);
+    pennello.fill();
+  }
+  pennello.globalAlpha = 1;
+}
+
+let cieloInMoto = false;
+function animaCielo(tempo) {
+  disegnaCielo(tempo);
+  cieloInMoto = !menoMovimento.matches;
+  if (cieloInMoto) requestAnimationFrame(animaCielo);
+}
+requestAnimationFrame(animaCielo);
+window.addEventListener('resize', () => disegnaCielo(performance.now()));
+menoMovimento.addEventListener('change', () => { if (!cieloInMoto) requestAnimationFrame(animaCielo); });
+
+// ---- 30-informazioni.js
+// La scheda delle informazioni: versione, le tue foto, licenza, caratteri.
+const schedaInfo = document.getElementById('scheda-info');
+document.getElementById('cmd-info').addEventListener('click', () => schedaInfo.showModal());
+
+})();
+</script>
+</body>
+</html>

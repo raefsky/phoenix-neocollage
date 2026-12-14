@@ -28,6 +28,7 @@ Il nome viene dall'araba fenice, che rinasce dalla cenere. Nell'app le foto dive
 - **Caratteri** (decisione N4, presa il 14 dicembre 2026): Marcellus per i titoli, Jost per le frasi e i comandi. Entrambi con licenza SIL Open Font License 1.1, inclusi nell'app.
 - **Colori** (decisione N4, presa il 14 dicembre 2026), con il contrasto sullo sfondo: brace `#1a1412` per lo sfondo; pergamena `#f6e9d8` per le scritte (15,2 a 1); cenere `#bfae99` per le scritte secondarie (8,4 a 1); oro `#ffc65a` per le stelle e i comandi (11,7 a 1); fuoco `#ff6a2a` per la fiamma e gli avvisi (6,4 a 1).
 - **I nomi delle costellazioni** (decisione N5, presa il 14 dicembre 2026): all'inizio l'app li prende dalla data, per esempio «Sabato 12 luglio» o «L'estate del 2026». Dalla tappa 4 unisce la data a ciò che vede nelle foto, per esempio «Il mare d'agosto» o «Le persone care». Il nome si cambia con un clic, e il progetto lo ricorda. L'app non usa mai il luogo di scatto, nemmeno per i nomi.
+- **Logo e icona dell'app** (decisione N6, presa il 14 dicembre 2026, tra tre proposte): la fiamma a tasselli, cioè una fiamma fatta di pezzi di colore diversi, come le foto di un collage; il tassello chiaro al centro è la protagonista. Il file è `icone/icona.svg`; è il logo riservato dalla licenza.
 
 ## 3. Principi
 
@@ -169,7 +170,6 @@ Il progetto ricorda tutto: quali foto, dove stanno nel collage, le cuciture, le 
 Si propongono, non si prendono da soli. Quando una viene presa, passa nella sezione 2 con la data.
 
 - **N3. I modelli di intelligenza artificiale.** Quali usare per i volti, per la parte importante e per la bellezza. Si decide provandone due o tre e misurando peso, velocità e risultati, come in Menabò.
-- **N6. Il logo e l'icona dell'app.**
 - **N7. Dove si pubblica la versione web.** Per esempio su GitHub Pages, che chiede un repository pubblico o un piano a pagamento.
 
 ## 11. Piano a tappe

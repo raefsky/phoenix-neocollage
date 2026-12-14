@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prova dell'occhio · Phoenix NeoCollage</title>
+<style>
+@font-face { font-family: 'Marcellus'; font-weight: 400; font-display: swap; src: url('../caratteri/marcellus-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Jost'; font-weight: 400; font-display: swap; src: url('../caratteri/jost-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Jost'; font-weight: 500; font-display: swap; src: url('../caratteri/jost-latin-500-normal.woff2') format('woff2'); }
+:root { color-scheme: dark; --brace: #1a1412; --pergamena: #f6e9d8; --cenere: #bfae99; --oro: #ffc65a; --fuoco: #ff6a2a; --scheda: #241b17; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--brace); color: var(--pergamena); font: 400 1.0625rem/1.55 'Jost', system-ui, sans-serif; }
+h1, h2 { font-family: 'Marcellus', Georgia, serif; font-weight: 400; }
+:focus-visible { outline: 3px solid var(--oro); outline-offset: 4px; border-radius: 6px; }
+header { max-width: 72rem; margin: 0 auto; padding: 2rem 1.5rem 0; }
+header h1 { font-size: 2.2rem; margin: 0 0 .5rem; }
+header p { color: var(--cenere); margin: .4rem 0; max-width: 46rem; }
+.modelli { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 1rem; margin: 1.2rem 0; }
+.modello { border: 1px solid #4a3a30; border-radius: 12px; padding: .8rem 1rem; background: var(--scheda); }
+.modello h2 { font-size: 1.3rem; margin: 0 0 .2rem; }
+.modello p { margin: .2rem 0; }
+.modello .a { color: var(--oro); } .modello .b { color: var(--fuoco); }
+button { font: 500 1.05rem 'Jost', system-ui, sans-serif; color: var(--brace); background: var(--oro); border: 0; border-radius: 999px; padding: .7rem 1.5rem; cursor: pointer; }
+button:hover { background: #ffd788; }
+#stato { color: var(--cenere); min-height: 1.6em; }
+main { max-width: 72rem; margin: 0 auto; padding: 0 1.5rem 3rem; }
+#riassunto:empty { display: none; }
+#riassunto { border-left: 3px solid var(--oro); padding: .2rem 1rem; margin: 1rem 0 1.5rem; }
+ol#foto { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr)); gap: 1.2rem; }
+.foto { background: var(--scheda); border-radius: 12px; overflow: hidden; border: 1px solid #3a2d26; }
+.quadro { display: flex; justify-content: center; background: #0d0a09; }
+.cornice { position: relative; }
+.cornice img { display: block; max-width: 100%; max-height: 16rem; width: auto; height: auto; }
+.riquadro { position: absolute; border: 2px solid var(--fuoco); border-radius: 3px; pointer-events: none; }
+.riquadro span { position: absolute; left: -2px; top: -1.55em; background: var(--fuoco); color: var(--brace); font-size: .8rem; font-weight: 500; padding: 0 .35em; border-radius: 3px 3px 3px 0; white-space: nowrap; }
+.riquadro.sotto span { top: auto; bottom: -1.55em; border-radius: 0 3px 3px 3px; }
+.dati { padding: .6rem .9rem .9rem; }
+.dati h3 { font: 500 .95rem 'Jost', sans-serif; margin: 0 0 .4rem; color: var(--cenere); overflow-wrap: anywhere; }
+.dati h4 { font: 500 .9rem 'Jost', sans-serif; margin: .5rem 0 .1rem; }
+.dati h4.a { color: var(--oro); } .dati h4.b { color: var(--fuoco); }
+.dati ul { margin: 0; padding-left: 1.1rem; }
+.dati li { margin: .05rem 0; }
+.dati .tempo { color: var(--cenere); font-size: .85rem; }
+.niente { color: var(--cenere); margin: 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>La prova dell'occhio</h1>
+  <p>Questa pagina serve a scegliere come Phoenix NeoCollage riconoscerà che cosa c'è nelle foto. Apri una cartella: due piccoli modelli guardano le prime 30 foto e qui vedi che cosa trova ciascuno.</p>
+  <p>Tutto avviene sul tuo computer. Le foto non escono e non si modificano.</p>
+  <div class="modelli">
+    <section class="modello" aria-labelledby="titolo-a">
+      <h2 id="titolo-a" class="a">Modello A</h2>
+      <p>Dice che cosa mostra la foto nel suo insieme, scegliendo fra 1000 cose: luoghi come spiaggia o montagna, animali, cibi, oggetti. Pesa 9 MB. I nomi sono in inglese, come li dà il modello: se lo scegli, li traduco.</p>
+    </section>
+    <section class="modello" aria-labelledby="titolo-b">
+      <h2 id="titolo-b" class="b">Modello B</h2>
+      <p>Trova persone, animali e oggetti, e dice dove sono, con un riquadro. Sceglie fra 80 cose comuni. Non riconosce i luoghi. Pesa 7 MB.</p>
+    </section>
+  </div>
+  <p><button type="button" id="apri">Apri una cartella</button></p>
+  <p id="stato" role="status" aria-live="polite"></p>
+</header>
+<main>
+  <div id="riassunto"></div>
+  <ol id="foto" aria-label="Le foto e che cosa vedono i due modelli"></ol>
+</main>
+<script>
+'use strict';
+const FORMATI = /\.(jpe?g|png|webp|avif|gif)$/i;
+const MASSIMO = 30;
+const NOMI_B = { person: 'persona', bicycle: 'bicicletta', car: 'auto', motorcycle: 'moto', airplane: 'aereo', bus: 'autobus', train: 'treno', truck: 'camion', boat: 'barca', 'traffic light': 'semaforo', 'fire hydrant': 'idrante', 'stop sign': 'stop', 'parking meter': 'parchimetro', bench: 'panchina', bird: 'uccello', cat: 'gatto', dog: 'cane', horse: 'cavallo', sheep: 'pecora', cow: 'mucca', elephant: 'elefante', bear: 'orso', zebra: 'zebra', giraffe: 'giraffa', backpack: 'zaino', umbrella: 'ombrello', handbag: 'borsa', tie: 'cravatta', suitcase: 'valigia', frisbee: 'frisbee', skis: 'sci', snowboard: 'snowboard', 'sports ball': 'pallone', kite: 'aquilone', 'baseball bat': 'mazza da baseball', 'baseball glove': 'guantone', skateboard: 'skateboard', surfboard: 'tavola da surf', 'tennis racket': 'racchetta', bottle: 'bottiglia', 'wine glass': 'calice', cup: 'tazza', fork: 'forchetta', knife: 'coltello', spoon: 'cucchiaio', bowl: 'ciotola', banana: 'banana', apple: 'mela', sandwich: 'panino', orange: 'arancia', broccoli: 'broccoli', carrot: 'carota', 'hot dog': 'hot dog', pizza: 'pizza', donut: 'ciambella', cake: 'torta', chair: 'sedia', couch: 'divano', 'potted plant': 'pianta in vaso', bed: 'letto', 'dining table': 'tavola', toilet: 'water', tv: 'televisore', laptop: 'portatile', mouse: 'mouse', remote: 'telecomando', keyboard: 'tastiera', 'cell phone': 'telefono', microwave: 'microonde', oven: 'forno', toaster: 'tostapane', sink: 'lavandino', refrigerator: 'frigorifero', book: 'libro', clock: 'orologio', vase: 'vaso', scissors: 'forbici', 'teddy bear': 'orsacchiotto', 'hair drier': 'asciugacapelli', toothbrush: 'spazzolino' };
+const stato = document.getElementById('stato');
+const elenco = document.getElementById('foto');
+const riassunto = document.getElementById('riassunto');
+const percento = (v) => Math.round(v * 100) + '%';
+
+async function scegliCartella() {
+  if (window.showDirectoryPicker) {
+    try {
+      const cartella = await window.showDirectoryPicker({ id: 'phoenix-foto', mode: 'read' });
+      const file = [];
+      for await (const voce of cartella.values()) if (voce.kind === 'file' && FORMATI.test(voce.name)) file.push(await voce.getFile());
+      return file;
+    } catch (e) { if (e.name === 'AbortError') return null; throw e; }
+  }
+  return new Promise((ok) => {
+    const scelta = document.createElement('input');
+    scelta.type = 'file'; scelta.multiple = true; scelta.webkitdirectory = true;
+    scelta.addEventListener('change', () => ok([...scelta.files].filter((f) => f.webkitRelativePath.split('/').length === 2 && FORMATI.test(f.name))));
+    scelta.addEventListener('cancel', () => ok(null));
+    scelta.click();
+  });
+}
+
+// Un lavoratore per modello: i due guardano in parallelo
+const lavoratori = {};
+async function lavoratore(compito, nome) {
+  if (lavoratori[compito]) return lavoratori[compito];
+  const l = new Worker('../motore/motore.js');
+  lavoratori[compito] = new Promise(async (ok, no) => {
+    try {
+      const [modello, dati] = await Promise.all([
+        fetch(`../modelli/${nome}.json`).then((r) => { if (!r.ok) throw new Error(); return r.json(); }),
+        fetch(`../modelli/${nome}.bin`).then((r) => { if (!r.ok) throw new Error(); return r.arrayBuffer(); }),
+      ]);
+      l.addEventListener('message', function pronto(e) { if (e.data.tipo === 'pronto') { l.removeEventListener('message', pronto); ok(l); } });
+      l.postMessage({ tipo: 'modello', nome: compito, modello, dati }, [dati]);
+    } catch (err) { no(err); }
+  });
+  return lavoratori[compito];
+}
+function chiedi(l, id, file, compito) {
+  return new Promise((ok) => {
+    const risposta = (e) => { if (e.data.id === id && e.data.compito === compito) { l.removeEventListener('message', risposta); ok(e.data); } };
+    l.addEventListener('message', risposta);
+    l.postMessage({ id, file, compito });
+  });
+}
+
+function scheda(file, i) {
+  const li = document.createElement('li');
+  li.className = 'foto';
+  const quadro = document.createElement('div');
+  quadro.className = 'quadro';
+  const cornice = document.createElement('div');
+  cornice.className = 'cornice';
+  const img = document.createElement('img');
+  img.alt = '';
+  img.src = URL.createObjectURL(file);
+  cornice.append(img);
+  quadro.append(cornice);
+  const dati = document.createElement('div');
+  dati.className = 'dati';
+  const h3 = document.createElement('h3');
+  h3.textContent = file.name;
+  dati.append(h3);
+  li.append(quadro, dati);
+  elenco.append(li);
+  return { li, quadro: cornice, dati };
+}
+
+function mostraA(s, r) {
+  const h = document.createElement('h4'); h.className = 'a'; h.textContent = 'Modello A: che cosa mostra';
+  s.dati.append(h);
+  if (r.errore) { const p = document.createElement('p'); p.className = 'niente'; p.textContent = 'Non sono riuscito a guardarla.'; s.dati.append(p); return; }
+  const ul = document.createElement('ul');
+  for (const c of r.risultato.slice(0, 3)) {
+    const li = document.createElement('li');
+    li.lang = 'en';
+    li.textContent = `${c.cosa}, ${percento(c.quanto)}`;
+    ul.append(li);
+  }
+  s.dati.append(ul);
+}
+
+function mostraB(s, r) {
+  const h = document.createElement('h4'); h.className = 'b'; h.textContent = 'Modello B: chi e che cosa c\'è';
+  s.dati.append(h);
+  if (r.errore) { const p = document.createElement('p'); p.className = 'niente'; p.textContent = 'Non sono riuscito a guardarla.'; s.dati.append(p); return; }
+  if (!r.risultato.length) { const p = document.createElement('p'); p.className = 'niente'; p.textContent = 'Non trova niente che conosce.'; s.dati.append(p); return; }
+  const ul = document.createElement('ul');
+  for (const c of r.risultato) {
+    const nome = NOMI_B[c.cosa] || c.cosa;
+    const li = document.createElement('li');
+    li.textContent = `${nome}, ${percento(c.quanto)}`;
+    ul.append(li);
+    const q = document.createElement('div');
+    q.className = 'riquadro' + (c.y < 0.08 ? ' sotto' : '');
+    q.style.left = c.x * 100 + '%'; q.style.top = c.y * 100 + '%';
+    q.style.width = c.w * 100 + '%'; q.style.height = c.h * 100 + '%';
+    const et = document.createElement('span'); et.textContent = nome; et.setAttribute('aria-hidden', 'true');
+    q.append(et);
+    s.quadro.append(q);
+  }
+  s.dati.append(ul);
+}
+
+document.getElementById('apri').addEventListener('click', async () => {
+  let file;
+  try { file = await scegliCartella(); } catch { stato.textContent = 'Non riesco ad aprire questa cartella.'; return; }
+  if (!file) return;
+  file.sort((a, b) => a.name.localeCompare(b.name, 'it', { numeric: true }));
+  if (!file.length) { stato.textContent = 'In questa cartella non ci sono foto.'; return; }
+  const scelte = file.slice(0, MASSIMO);
+  elenco.replaceChildren(); riassunto.replaceChildren();
+  stato.textContent = 'Preparo i due modelli…';
+  let la, lb;
+  try { [la, lb] = await Promise.all([lavoratore('cosa', 'efficientnet-lite0'), lavoratore('chi', 'efficientdet-lite0')]); }
+  catch { stato.textContent = 'Non riesco a caricare i modelli. Riprova con la connessione attiva: servono solo la prima volta.'; return; }
+  const schede = scelte.map(scheda);
+  const tempi = { cosa: [], chi: [] };
+  let fatte = 0;
+  const inizio = performance.now();
+  const avanza = () => { stato.textContent = `Guardo le foto: ${fatte} su ${scelte.length * 2} sguardi.`; };
+  avanza();
+  // Ogni modello guarda le foto una dopo l'altra, i due modelli insieme
+  const giro = async (l, compito, mostra) => {
+    for (let i = 0; i < scelte.length; i++) {
+      const r = await chiedi(l, i, scelte[i], compito);
+      if (!r.errore) tempi[compito].push(r.ms);
+      mostra(schede[i], r);
+      fatte++; avanza();
+    }
+  };
+  await Promise.all([giro(la, 'cosa', mostraA), giro(lb, 'chi', mostraB)]);
+  const media = (v) => v.length ? (v.reduce((a, b) => a + b, 0) / v.length / 1000).toFixed(1).replace('.', ',') : '–';
+  const totale = ((performance.now() - inizio) / 1000).toFixed(0);
+  const p = document.createElement('p');
+  p.textContent = `Fatto: ${scelte.length} foto in ${totale} secondi. Per ogni foto il modello A impiega in media ${media(tempi.cosa)} secondi, il modello B ${media(tempi.chi)}.` + (file.length > MASSIMO ? ` La cartella ha ${file.length} foto: ho guardato le prime ${MASSIMO}.` : '');
+  riassunto.append(p);
+  stato.textContent = 'Fatto. I risultati sono qui sotto.';
+});
+</script>
+</body>
+</html>

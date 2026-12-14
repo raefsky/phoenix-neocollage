@@ -23,7 +23,10 @@ Il nome viene dall'araba fenice, che rinasce dalla cenere. Nell'app le foto dive
 - **La bottega dopo** (deciso il 14 dicembre 2026): i ritocchi a mano arrivano dopo la prima versione.
 - **Il file del progetto** (deciso il 14 dicembre 2026; decisione N2 presa lo stesso giorno): un file solo, con l'estensione `.phoenix`, che si chiama `Phoenix.phoenix`. Se il nome c'è già, il nuovo si chiama `Phoenix 2.phoenix`, poi `Phoenix 3.phoenix`: non si sovrascrive mai niente. Si salva nella cartella da cui vengono le foto. La versione portatile ha la stessa estensione e porta dentro anche le copie delle foto.
 - **Licenza** (decisione N1, presa il 14 dicembre 2026): PolyForm Noncommercial 1.0.0, nel file `LICENSE.md`. Chiunque può usare, studiare e modificare l'app, ma non per guadagnarci. Il nome «Phoenix NeoCollage» e il logo restano dell'autore: chi modifica l'app e la ridistribuisce usa un altro nome e un altro logo. Lo dicono il README e, quando ci sarà, la scheda «Informazioni».
-- **Aspetto** (prototipo approvato il 14 dicembre 2026): il cielo di costellazioni, la cenere con le braci e la fiamma con la fenice, su fondo scuro, con oro e brace. I caratteri del prototipo sono Marcellus per i titoli e Jost per le frasi.
+- **Aspetto** (prototipo approvato il 14 dicembre 2026): il cielo di costellazioni, la cenere con le braci e la fiamma, su fondo scuro, con oro e brace.
+- **L'effetto della fenice** (approvato il 14 dicembre 2026): mentre il collage si forma, le braci girano in un vortice, la fenice sale e il collage nasce dal basso dietro un fronte di fuoco, con un lampo d'oro alla fine. Chi chiede al sistema meno movimento vede il collage comparire senza animazione.
+- **Caratteri** (decisione N4, presa il 14 dicembre 2026): Marcellus per i titoli, Jost per le frasi e i comandi. Entrambi con licenza SIL Open Font License 1.1, inclusi nell'app.
+- **Colori** (decisione N4, presa il 14 dicembre 2026), con il contrasto sullo sfondo: brace `#1a1412` per lo sfondo; pergamena `#f6e9d8` per le scritte (15,2 a 1); cenere `#bfae99` per le scritte secondarie (8,4 a 1); oro `#ffc65a` per le stelle e i comandi (11,7 a 1); fuoco `#ff6a2a` per la fiamma e gli avvisi (6,4 a 1).
 
 ## 3. Principi
 
@@ -165,7 +168,6 @@ Il progetto ricorda tutto: quali foto, dove stanno nel collage, le cuciture, le 
 Si propongono, non si prendono da soli. Quando una viene presa, passa nella sezione 2 con la data.
 
 - **N3. I modelli di intelligenza artificiale.** Quali usare per i volti, per la parte importante e per la bellezza. Si decide provandone due o tre e misurando peso, velocità e risultati, come in Menabò.
-- **N4. I caratteri e i colori.** Se tenere Marcellus e Jost del prototipo, con una licenza libera, e quali colori esatti.
 - **N5. Il nome delle costellazioni.** Come l'app propone i nomi, per esempio dalla data, dalla stagione o da ciò che vede nelle foto.
 - **N6. Il logo e l'icona dell'app.**
 - **N7. Dove si pubblica la versione web.** Per esempio su GitHub Pages, che chiede un repository pubblico o un piano a pagamento.

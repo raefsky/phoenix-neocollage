@@ -21,7 +21,7 @@ Il nome viene dall'araba fenice, che rinasce dalla cenere. Nell'app le foto dive
 - **Quante foto** (deciso il 14 dicembre 2026): al massimo 30 in un collage, nella prima versione. L'app suggerisce il numero: da 5 a 15 foto il collage è «equilibrato», pulito e facile da leggere; da 16 a 30 è «ricco», con un racconto più ampio. Oltre 30 la cenere non accetta altre braci e dice con calma perché.
 - **Tre stili di fusione, tutti nella prima versione** (deciso il 14 dicembre 2026): morbido, carta, istantanee sparse (vedi 4.5).
 - **La bottega dopo** (deciso il 14 dicembre 2026): i ritocchi a mano arrivano dopo la prima versione.
-- **Il file del progetto** (deciso il 14 dicembre 2026): si chiama «Phoenix».
+- **Il file del progetto** (deciso il 14 dicembre 2026; decisione N2 presa lo stesso giorno): un file solo, con l'estensione `.phoenix`, che si chiama `Phoenix.phoenix`. Se il nome c'è già, il nuovo si chiama `Phoenix 2.phoenix`, poi `Phoenix 3.phoenix`: non si sovrascrive mai niente. Si salva nella cartella da cui vengono le foto. La versione portatile ha la stessa estensione e porta dentro anche le copie delle foto.
 - **Licenza** (decisione N1, presa il 14 dicembre 2026): PolyForm Noncommercial 1.0.0, nel file `LICENSE.md`. Chiunque può usare, studiare e modificare l'app, ma non per guadagnarci. Il nome «Phoenix NeoCollage» e il logo restano dell'autore: chi modifica l'app e la ridistribuisce usa un altro nome e un altro logo. Lo dicono il README e, quando ci sarà, la scheda «Informazioni».
 - **Aspetto** (prototipo approvato il 14 dicembre 2026): il cielo di costellazioni, la cenere con le braci e la fiamma con la fenice, su fondo scuro, con oro e brace. I caratteri del prototipo sono Marcellus per i titoli e Jost per le frasi.
 
@@ -122,7 +122,7 @@ Nello stile morbido le cuciture passano dove le foto si somigliano, sempre fuori
 
 ### 6.2 Il progetto «Phoenix»
 
-Il progetto ricorda tutto: quali foto, dove stanno nel collage, le cuciture, le scelte fatte e il seme che rende il collage unico. Riaprendolo si ritrova lo stesso collage. Non copia le foto: sa dove sono. Una versione «portatile», per spostarlo su un altro computer, può includere delle copie delle foto.
+Il progetto ricorda tutto: quali foto, dove stanno nel collage, le cuciture, le scelte fatte e il seme che rende il collage unico. Riaprendolo si ritrova lo stesso collage. Non copia le foto: sa dove sono. Quando si riapre un progetto, l'app chiede una volta di aprire di nuovo la cartella delle foto, perché il browser non le può cercare da solo. Una versione «portatile», per spostarlo su un altro computer, può includere delle copie delle foto.
 
 ### 6.3 L'esportazione
 
@@ -164,7 +164,6 @@ Il progetto ricorda tutto: quali foto, dove stanno nel collage, le cuciture, le 
 
 Si propongono, non si prendono da soli. Quando una viene presa, passa nella sezione 2 con la data.
 
-- **N2. L'estensione del file «Phoenix».** Per esempio `Phoenix.phoenix`, oppure una cartella «Phoenix» con dentro il progetto.
 - **N3. I modelli di intelligenza artificiale.** Quali usare per i volti, per la parte importante e per la bellezza. Si decide provandone due o tre e misurando peso, velocità e risultati, come in Menabò.
 - **N4. I caratteri e i colori.** Se tenere Marcellus e Jost del prototipo, con una licenza libera, e quali colori esatti.
 - **N5. Il nome delle costellazioni.** Come l'app propone i nomi, per esempio dalla data, dalla stagione o da ciò che vede nelle foto.

@@ -19,12 +19,33 @@
 
 <canvas class="cielo" id="cielo" aria-hidden="true"></canvas>
 
-<main class="soglia">
+<main class="soglia" id="soglia">
   <img class="soglia-logo" src="icone/icona.svg" alt="" width="112" height="112">
   <h1>Phoenix NeoCollage</h1>
-  <p class="soglia-frase">Qui nascerà il cielo delle tue foto.</p>
-  <p class="soglia-nota">Per ora l'app sa solo aprirsi, anche senza internet. Le foto arriveranno con la prossima tappa.</p>
+  <p class="soglia-frase">Apri la cartella delle tue foto: diventeranno stelle.</p>
+  <button type="button" class="tasto-grande" id="cmd-apri">Apri una cartella</button>
+  <p class="soglia-nota" id="soglia-nota" aria-live="polite">Le foto restano sul tuo computer.</p>
 </main>
+
+<section class="volta" id="volta" hidden aria-labelledby="titolo-volta">
+  <header class="testata">
+    <h1 class="testata-titolo" id="titolo-volta" tabindex="-1">Il cielo</h1>
+    <p class="testata-conto" id="testata-conto"></p>
+    <button type="button" class="tasto" id="cmd-altra-cartella">Apri un'altra cartella</button>
+  </header>
+  <div class="firmamento" id="firmamento"></div>
+  <div class="scelta" id="scelta">
+    <p class="scelta-testo" id="scelta-testo"></p>
+    <button type="button" class="tasto" id="cmd-togli-scelta" hidden>Togli la scelta</button>
+  </div>
+</section>
+
+<figure class="anteprima" id="anteprima" hidden aria-hidden="true">
+  <img id="anteprima-foto" alt="">
+  <figcaption id="anteprima-nome"></figcaption>
+</figure>
+
+<p class="solo-lettori" id="annuncio" aria-live="polite"></p>
 
 <footer class="piede">
   <button type="button" class="tasto-info" id="cmd-info">Informazioni</button>

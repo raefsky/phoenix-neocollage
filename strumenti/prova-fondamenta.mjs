@@ -43,12 +43,12 @@ await pagina.evaluate(() => document.fonts.ready);
 
 // 1. La pagina
 controlla(await pagina.title() === 'Phoenix NeoCollage', 'il titolo della pagina è «Phoenix NeoCollage»');
-controlla(await pagina.locator('h1').textContent() === 'Phoenix NeoCollage', 'il nome si vede in grande');
+controlla(await pagina.locator('.soglia h1').textContent() === 'Phoenix NeoCollage', 'il nome si vede in grande');
 controlla(await pagina.locator('.soglia-logo').evaluate((i) => i.complete && i.naturalWidth > 0), 'il logo si vede');
 const caratteri = await pagina.evaluate(() => ({
   marcellus: document.fonts.check('400 20px Marcellus'),
   jost: document.fonts.check('400 20px Jost'),
-  titolo: getComputedStyle(document.querySelector('h1')).fontFamily,
+  titolo: getComputedStyle(document.querySelector('.soglia h1')).fontFamily,
   frase: getComputedStyle(document.querySelector('.soglia-frase')).fontFamily,
 }));
 controlla(caratteri.marcellus && caratteri.titolo.startsWith('Marcellus'), 'il titolo è in Marcellus, caricato dall\'app', caratteri.titolo);
@@ -80,7 +80,7 @@ await contesto.setOffline(true);
 await pagina.reload();
 await pagina.evaluate(() => document.fonts.ready);
 const senzaRete = await pagina.evaluate(() => ({
-  titolo: document.querySelector('h1')?.textContent,
+  titolo: document.querySelector('.soglia h1')?.textContent,
   logo: document.querySelector('.soglia-logo')?.naturalWidth > 0,
   marcellus: document.fonts.check('400 20px Marcellus'),
 }));

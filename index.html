@@ -82,18 +82,154 @@ button { font: inherit; color: inherit; }
 .scheda-versione { color: var(--cenere); }
 .scheda form { margin-top: 1.4rem; text-align: right; }
 .percorso { font-family: ui-monospace, monospace; font-size: .95em; }
+
+.solo-lettori { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+[hidden] { display: none !important; }
+
+.tasto-grande {
+  margin: 0 0 1.2rem;
+  background: var(--oro); color: var(--brace);
+  border: 0; border-radius: 999px;
+  padding: .75rem 1.8rem;
+  font-size: 1.2rem; font-weight: 500;
+  cursor: pointer;
+  box-shadow: 0 0 30px rgba(255, 198, 90, .25);
+}
+.tasto-grande:hover { background: #ffd47e; }
+.tasto-grande:disabled { opacity: .6; cursor: progress; }
+
+/* Il cielo delle foto */
+.volta { position: fixed; inset: 0; display: flex; flex-direction: column; }
+.testata {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: .3rem 1.2rem;
+  padding: 1rem 1.5rem .6rem;
+}
+.testata-titolo { margin: 0; font-size: 1.9rem; }
+.testata-titolo:focus { outline: none; }
+.testata-conto { margin: 0; color: var(--cenere); flex: 1 1 18rem; }
+
+.firmamento { position: relative; flex: 1; overflow-y: auto; overflow-x: hidden; }
+.firmamento-fondo { position: absolute; left: 0; width: 1px; height: 24px; }
+.costellazione { position: absolute; }
+.costellazione-linee { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.costellazione-linee line { stroke: rgba(246, 233, 216, .22); stroke-width: 1; stroke-dasharray: 2 5; }
+.costellazione:hover .costellazione-linee line,
+.costellazione:focus-within .costellazione-linee line { stroke: rgba(255, 198, 90, .7); stroke-width: 1.4; }
+
+.stella {
+  position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px;
+  padding: 0; border: 0; background: transparent; border-radius: 50%;
+  cursor: pointer;
+}
+.stella::before {
+  content: ''; position: absolute; left: 50%; top: 50%;
+  width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%;
+  background: #fffaf0;
+  box-shadow: 0 0 6px 2px var(--luce), 0 0 16px 4px rgba(200, 210, 255, .25);
+  animation: brillio 3.2s ease-in-out var(--fase) infinite alternate;
+}
+.stella:hover::before, .stella:focus-visible::before { box-shadow: 0 0 8px 3px var(--luce), 0 0 22px 7px rgba(255, 198, 90, .55); }
+.stella[aria-pressed="true"]::before {
+  width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px;
+  background: #fff1c2;
+  box-shadow: 0 0 8px 3px var(--oro), 0 0 24px 8px rgba(255, 106, 42, .55);
+}
+.stella[aria-pressed="true"]::after {
+  content: ''; position: absolute; inset: 4px; border-radius: 50%;
+  border: 1.5px solid var(--oro);
+}
+.stella:focus-visible { outline-offset: 0; border-radius: 50%; }
+@keyframes brillio { from { opacity: .7; } to { opacity: 1; } }
+
+.etichetta {
+  position: absolute; left: 0; right: 0;
+  display: flex; justify-content: center; align-items: center; gap: .15rem;
+  padding: 0 .5rem;
+}
+.nome-costellazione {
+  background: transparent; border: 1px solid transparent; border-radius: 999px;
+  padding: .2rem .8rem; cursor: pointer;
+  color: var(--pergamena); font-size: 1.05rem; line-height: 1.3;
+  max-width: calc(100% - 2.4rem); text-align: center;
+}
+.nome-conto { color: var(--cenere); }
+.costellazione:hover .nome-costellazione { color: #ffd98a; }
+.nome-costellazione[aria-pressed="true"] { border-color: rgba(255, 198, 90, .7); color: #ffd98a; background: rgba(255, 198, 90, .1); }
+.costellazione.in-parte .nome-costellazione { border-color: rgba(255, 198, 90, .35); border-style: dashed; }
+.cambia-nome {
+  flex: none; width: 2rem; height: 2rem; padding: .35rem;
+  background: transparent; border: 0; border-radius: 50%; cursor: pointer;
+  color: var(--cenere);
+}
+.cambia-nome:hover { color: var(--oro); background: rgba(255, 198, 90, .1); }
+.cambia-nome svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.campo-nome {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  width: min(18rem, calc(100% - 1rem));
+  font: inherit; font-size: 1.05rem; color: var(--pergamena);
+  background: #241c19; border: 1px solid var(--oro); border-radius: 8px; padding: .2rem .6rem;
+}
+
+/* La barra della scelta, in basso; a destra resta il posto per «Informazioni» */
+.scelta {
+  display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1rem;
+  min-height: 4.2rem; padding: .7rem 11rem .7rem 1.5rem;
+  border-top: 1px solid rgba(255, 198, 90, .18);
+  background: rgba(26, 20, 18, .85);
+}
+.scelta-testo { margin: 0; }
+
+/* L'anteprima di una stella */
+.anteprima {
+  position: fixed; z-index: 5; margin: 0; pointer-events: none;
+  padding: 6px 6px 4px; border-radius: 8px;
+  background: #241c19; border: 1px solid rgba(255, 198, 90, .45);
+  box-shadow: 0 0 30px rgba(255, 170, 90, .35);
+}
+.anteprima img { display: block; border-radius: 4px; }
+.anteprima figcaption { font-size: .9rem; color: var(--cenere); padding-top: 3px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.piede { z-index: 3; }
+
+@media (max-width: 600px) {
+  .scelta { padding-right: 1.5rem; padding-bottom: 4.5rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stella::before { animation: none; }
+}
 </style>
 </head>
 <body>
 
 <canvas class="cielo" id="cielo" aria-hidden="true"></canvas>
 
-<main class="soglia">
+<main class="soglia" id="soglia">
   <img class="soglia-logo" src="icone/icona.svg" alt="" width="112" height="112">
   <h1>Phoenix NeoCollage</h1>
-  <p class="soglia-frase">Qui nascerà il cielo delle tue foto.</p>
-  <p class="soglia-nota">Per ora l'app sa solo aprirsi, anche senza internet. Le foto arriveranno con la prossima tappa.</p>
+  <p class="soglia-frase">Apri la cartella delle tue foto: diventeranno stelle.</p>
+  <button type="button" class="tasto-grande" id="cmd-apri">Apri una cartella</button>
+  <p class="soglia-nota" id="soglia-nota" aria-live="polite">Le foto restano sul tuo computer.</p>
 </main>
+
+<section class="volta" id="volta" hidden aria-labelledby="titolo-volta">
+  <header class="testata">
+    <h1 class="testata-titolo" id="titolo-volta" tabindex="-1">Il cielo</h1>
+    <p class="testata-conto" id="testata-conto"></p>
+    <button type="button" class="tasto" id="cmd-altra-cartella">Apri un'altra cartella</button>
+  </header>
+  <div class="firmamento" id="firmamento"></div>
+  <div class="scelta" id="scelta">
+    <p class="scelta-testo" id="scelta-testo"></p>
+    <button type="button" class="tasto" id="cmd-togli-scelta" hidden>Togli la scelta</button>
+  </div>
+</section>
+
+<figure class="anteprima" id="anteprima" hidden aria-hidden="true">
+  <img id="anteprima-foto" alt="">
+  <figcaption id="anteprima-nome"></figcaption>
+</figure>
+
+<p class="solo-lettori" id="annuncio" aria-live="polite"></p>
 
 <footer class="piede">
   <button type="button" class="tasto-info" id="cmd-info">Informazioni</button>
@@ -101,7 +237,7 @@ button { font: inherit; color: inherit; }
 
 <dialog class="scheda" id="scheda-info" aria-labelledby="titolo-info">
   <h2 id="titolo-info">Phoenix NeoCollage</h2>
-  <p class="scheda-versione">Versione 0.1.0</p>
+  <p class="scheda-versione">Versione 0.2.0</p>
   <h3>Le tue foto</h3>
   <p>Le foto restano sul tuo computer. L'app non le invia a nessuno: non c'è un server e non serve un account. Le foto originali non si toccano mai.</p>
   <h3>Licenza</h3>
@@ -177,6 +313,586 @@ menoMovimento.addEventListener('change', () => { if (!cieloInMoto) requestAnimat
 // La scheda delle informazioni: versione, le tue foto, licenza, caratteri.
 const schedaInfo = document.getElementById('scheda-info');
 document.getElementById('cmd-info').addEventListener('click', () => schedaInfo.showModal());
+
+// ---- 40-exif.js
+// La data di scatto, letta dal blocco EXIF che le fotocamere scrivono dentro i JPEG.
+// Si cerca DateTimeOriginal, poi DateTimeDigitized, poi la data del file nell'IFD0.
+// Il luogo e gli altri dati della fotocamera non si leggono nemmeno.
+function leggiDataScatto(dati) {
+  try {
+    const v = new DataView(dati);
+    if (v.byteLength < 4 || v.getUint16(0) !== 0xffd8) return null;
+    let p = 2;
+    while (p + 4 <= v.byteLength) {
+      if (v.getUint8(p) !== 0xff) return null;
+      const segno = v.getUint8(p + 1);
+      if (segno === 0xd9 || segno === 0xda) return null;
+      const lunghezza = v.getUint16(p + 2);
+      if (segno === 0xe1 && p + 10 <= v.byteLength && v.getUint32(p + 4) === 0x45786966) return dataDaTiff(v, p + 10, p + 2 + lunghezza);
+      p += 2 + lunghezza;
+    }
+  } catch { /* un file rovinato non ha data: si usa quella del file */ }
+  return null;
+}
+
+function dataDaTiff(v, inizio, fine) {
+  fine = Math.min(fine, v.byteLength);
+  const piccolo = v.getUint16(inizio) === 0x4949;
+  const u16 = (o) => v.getUint16(inizio + o, piccolo);
+  const u32 = (o) => v.getUint32(inizio + o, piccolo);
+  const voci = (ifd) => {
+    const trovate = new Map();
+    if (inizio + ifd + 2 > fine) return trovate;
+    const n = u16(ifd);
+    for (let i = 0; i < n; i++) {
+      const e = ifd + 2 + i * 12;
+      if (inizio + e + 12 > fine) break;
+      trovate.set(u16(e), { tipo: u16(e + 2), quanti: u32(e + 4), valore: u32(e + 8) });
+    }
+    return trovate;
+  };
+  const testo = (voce) => {
+    if (!voce || voce.tipo !== 2 || voce.quanti < 19 || inizio + voce.valore + 19 > fine) return null;
+    let s = '';
+    for (let i = 0; i < 19; i++) s += String.fromCharCode(v.getUint8(inizio + voce.valore + i));
+    const m = s.match(/^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})$/);
+    if (!m || m[1] === '0000') return null;
+    const d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
+    return Number.isNaN(d.getTime()) ? null : d;
+  };
+  const ifd0 = voci(u32(4));
+  const exif = ifd0.has(0x8769) ? voci(ifd0.get(0x8769).valore) : new Map();
+  return testo(exif.get(0x9003)) || testo(exif.get(0x9004)) || testo(ifd0.get(0x0132));
+}
+
+// ---- 50-cartella.js
+// Aprire una cartella e guardare le sue foto: misura, data di scatto, una miniatura e il colore medio.
+// Si leggono solo le foto che stanno nella cartella, non quelle delle cartelle interne.
+// Le foto non si modificano mai e non lasciano il computer.
+const FORMATI_FOTO = /\.(jpe?g|png|webp|avif|gif)$/i;
+const LATO_MINIATURA = 360;
+
+async function scegliCartella() {
+  if (window.showDirectoryPicker) {
+    try {
+      const cartella = await window.showDirectoryPicker({ id: 'phoenix-foto', mode: 'read' });
+      const file = [];
+      for await (const voce of cartella.values()) {
+        if (voce.kind === 'file' && FORMATI_FOTO.test(voce.name)) file.push(voce);
+      }
+      return { nome: cartella.name, file, cartella };
+    } catch (e) {
+      if (e.name === 'AbortError') return null;
+      throw e;
+    }
+  }
+  // I browser senza showDirectoryPicker scelgono la cartella con il selettore di file
+  return new Promise((ok) => {
+    const scelta = document.createElement('input');
+    scelta.type = 'file'; scelta.multiple = true; scelta.webkitdirectory = true;
+    scelta.addEventListener('change', () => {
+      const tutti = [...scelta.files];
+      if (!tutti.length) { ok(null); return; }
+      const nome = tutti[0].webkitRelativePath.split('/')[0];
+      const file = tutti.filter((f) => f.webkitRelativePath.split('/').length === 2 && FORMATI_FOTO.test(f.name))
+        .map((f) => ({ name: f.name, getFile: async () => f }));
+      ok({ nome, file, cartella: null });
+    });
+    scelta.addEventListener('cancel', () => ok(null));
+    scelta.click();
+  });
+}
+
+// Guarda una foto: torna null se il file non si apre
+async function guardaFoto(voce, indice) {
+  let file, immagine;
+  try {
+    file = await voce.getFile();
+    immagine = await createImageBitmap(file);
+  } catch { return null; }
+  const w = immagine.width, h = immagine.height;
+  const scala = Math.min(1, LATO_MINIATURA / Math.max(w, h));
+  const tela = document.createElement('canvas');
+  tela.width = Math.max(1, Math.round(w * scala)); tela.height = Math.max(1, Math.round(h * scala));
+  const g = tela.getContext('2d');
+  g.drawImage(immagine, 0, 0, tela.width, tela.height);
+  immagine.close();
+  // Il colore medio: la foto ridotta a un solo punto
+  const punto = document.createElement('canvas'); punto.width = punto.height = 1;
+  const gp = punto.getContext('2d', { willReadFrequently: true });
+  gp.drawImage(tela, 0, 0, 1, 1);
+  const [r, v, b] = gp.getImageData(0, 0, 1, 1).data;
+  const miniatura = await new Promise((ok) => tela.toBlob(ok, 'image/jpeg', 0.85));
+  let scatto = null;
+  if (/\.jpe?g$/i.test(file.name)) scatto = leggiDataScatto(await file.slice(0, 256 * 1024).arrayBuffer());
+  return {
+    id: indice,
+    nome: file.name,
+    w, h,
+    data: scatto || new Date(file.lastModified),
+    dataVera: !!scatto,
+    colore: [r, v, b],
+    tinta: tintaDi(r, v, b),
+    miniatura: URL.createObjectURL(miniatura),
+    voce,
+  };
+}
+
+function tintaDi(r, v, b) {
+  const mx = Math.max(r, v, b), mn = Math.min(r, v, b);
+  if (mx === mn) return 0;
+  const d = mx - mn;
+  const t = mx === r ? ((v - b) / d) % 6 : mx === v ? (b - r) / d + 2 : (r - v) / d + 4;
+  return (t * 60 + 360) % 360;
+}
+
+// Guarda tutte le foto, quattro alla volta, e dice a che punto è
+async function guardaTutte(voci, suAvanzamento) {
+  const foto = [], scartati = [];
+  let prossima = 0, fatte = 0;
+  const lavora = async () => {
+    while (prossima < voci.length) {
+      const i = prossima++;
+      const f = await guardaFoto(voci[i], i);
+      if (f) foto.push(f); else scartati.push(voci[i].name);
+      suAvanzamento(++fatte, voci.length);
+    }
+  };
+  await Promise.all([lavora(), lavora(), lavora(), lavora()]);
+  foto.sort((a, b) => a.data - b.data || a.nome.localeCompare(b.nome, 'it', { numeric: true }));
+  return { foto, scartati };
+}
+
+// ---- 60-costellazioni.js
+// Le costellazioni: le foto si raccolgono per giornata (decisione N5: il nome viene dalla data).
+// Una giornata con troppe foto si divide dove passa più tempo tra uno scatto e l'altro;
+// giornate vicine con poche foto si uniscono. Dentro una costellazione le stelle si ordinano per colore.
+const MASSIMO_COSTELLAZIONE = 20;
+const MINIMO_COSTELLAZIONE = 3;
+const ORA = 3600 * 1000;
+const GIORNO = 24 * ORA;
+
+const chiaveGiorno = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+const inizioGiorno = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+
+function raccogliCostellazioni(foto) {
+  const ordinate = [...foto].sort((a, b) => a.data - b.data);
+  // 1. Per giornata
+  let gruppi = [];
+  for (const f of ordinate) {
+    const ultimo = gruppi[gruppi.length - 1];
+    if (ultimo && chiaveGiorno(ultimo[0].data) === chiaveGiorno(f.data)) ultimo.push(f); else gruppi.push([f]);
+  }
+  // 2. Una giornata troppo piena si divide dove c'è la pausa più lunga, se dura almeno un'ora
+  const divisi = [];
+  const dividi = (g) => {
+    if (g.length <= MASSIMO_COSTELLAZIONE) { divisi.push(g); return; }
+    let dove = -1, pausa = 0;
+    for (let i = 1; i < g.length; i++) {
+      const p = g[i].data - g[i - 1].data;
+      // a parità di pausa si preferisce il taglio più vicino al centro
+      if (p > pausa || (p === pausa && Math.abs(i - g.length / 2) < Math.abs(dove - g.length / 2))) { pausa = p; dove = i; }
+    }
+    if (pausa < ORA) { divisi.push(g); return; }
+    dividi(g.slice(0, dove)); dividi(g.slice(dove));
+  };
+  gruppi.forEach(dividi);
+  gruppi = divisi.map((g) => ({ foto: g, parteDelGiorno: false }));
+  const perGiorno = new Map();
+  for (const g of gruppi) { const k = chiaveGiorno(g.foto[0].data); perGiorno.set(k, (perGiorno.get(k) || 0) + 1); }
+  for (const g of gruppi) g.parteDelGiorno = perGiorno.get(chiaveGiorno(g.foto[0].data)) > 1;
+  // 3. Giornate vicine (al massimo tre giorni) con poche foto si uniscono
+  let unito = true;
+  while (unito) {
+    unito = false;
+    for (let i = 0; i < gruppi.length - 1; i++) {
+      const a = gruppi[i], b = gruppi[i + 1];
+      const piccolo = a.foto.length < MINIMO_COSTELLAZIONE || b.foto.length < MINIMO_COSTELLAZIONE;
+      const vicini = inizioGiorno(b.foto[0].data) - inizioGiorno(a.foto[a.foto.length - 1].data) <= 3 * GIORNO;
+      const stessoGiorno = chiaveGiorno(a.foto[0].data) === chiaveGiorno(b.foto[0].data);
+      if (piccolo && vicini && !a.parteDelGiorno && !b.parteDelGiorno && !stessoGiorno
+          && a.foto.length + b.foto.length <= MASSIMO_COSTELLAZIONE) {
+        gruppi.splice(i, 2, { foto: [...a.foto, ...b.foto], parteDelGiorno: false });
+        unito = true;
+        break;
+      }
+    }
+  }
+  // 4. Nomi e ordine per colore
+  const costellazioni = gruppi.map((g, i) => ({
+    id: i,
+    nome: nomeDaData(g.foto, g.parteDelGiorno),
+    foto: [...g.foto].sort((a, b) => a.tinta - b.tinta),
+  }));
+  const visti = new Map();
+  for (const c of costellazioni) {
+    const n = (visti.get(c.nome) || 0) + 1;
+    visti.set(c.nome, n);
+    if (n > 1) c.nome += ` (${n})`;
+  }
+  return costellazioni;
+}
+
+const GIORNI = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'];
+const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+const maiuscola = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+function nomeDaData(foto, parteDelGiorno) {
+  const primo = foto[0].data, ultimo = foto[foto.length - 1].data;
+  const anno = (d) => (d.getFullYear() === new Date().getFullYear() ? '' : ` ${d.getFullYear()}`);
+  if (chiaveGiorno(primo) === chiaveGiorno(ultimo)) {
+    let nome = `${GIORNI[primo.getDay()]} ${primo.getDate()} ${MESI[primo.getMonth()]}${anno(primo)}`;
+    if (parteDelGiorno) nome += `, ${momentoDelGiorno(foto[Math.floor(foto.length / 2)].data)}`;
+    return maiuscola(nome);
+  }
+  const giorni = (ultimo - primo) / GIORNO;
+  if (giorni > 20) return maiuscola(stagione(foto[Math.floor(foto.length / 2)].data));
+  if (primo.getFullYear() !== ultimo.getFullYear()) {
+    return `Dal ${primo.getDate()} ${MESI[primo.getMonth()]} ${primo.getFullYear()} al ${ultimo.getDate()} ${MESI[ultimo.getMonth()]} ${ultimo.getFullYear()}`;
+  }
+  if (primo.getMonth() !== ultimo.getMonth()) {
+    return `Dal ${primo.getDate()} ${MESI[primo.getMonth()]} al ${ultimo.getDate()} ${MESI[ultimo.getMonth()]}${anno(ultimo)}`;
+  }
+  return `Dal ${primo.getDate()} al ${ultimo.getDate()} ${MESI[ultimo.getMonth()]}${anno(ultimo)}`;
+}
+
+function momentoDelGiorno(d) {
+  const h = d.getHours();
+  if (h >= 5 && h < 12) return 'il mattino';
+  if (h >= 12 && h < 18) return 'il pomeriggio';
+  if (h >= 18 && h < 23) return 'la sera';
+  return 'la notte';
+}
+
+function stagione(d) {
+  const m = d.getMonth();
+  const nome = m <= 1 || m === 11 ? "l'inverno" : m <= 4 ? 'la primavera' : m <= 7 ? "l'estate" : "l'autunno";
+  // dicembre appartiene all'inverno dell'anno dopo
+  const anno = m === 11 ? d.getFullYear() + 1 : d.getFullYear();
+  return `${nome} del ${anno}`;
+}
+
+function dataInParole(d) {
+  return `${GIORNI[d.getDay()]} ${d.getDate()} ${MESI[d.getMonth()]} ${d.getFullYear()}, ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+// ---- 70-volta.js
+// Il cielo delle foto: ogni foto è una stella, ogni gruppo una costellazione.
+// Passando su una stella si vede la sua foto. Un clic sul nome prende tutta la costellazione,
+// un clic su una stella la prende o la lascia. Il nome di una costellazione si cambia con un clic.
+const soglia = document.getElementById('soglia');
+const sogliaNota = document.getElementById('soglia-nota');
+const volta = document.getElementById('volta');
+const firmamento = document.getElementById('firmamento');
+const testataConto = document.getElementById('testata-conto');
+const sceltaTesto = document.getElementById('scelta-testo');
+const togliScelta = document.getElementById('cmd-togli-scelta');
+const anteprima = document.getElementById('anteprima');
+const anteprimaFoto = document.getElementById('anteprima-foto');
+const anteprimaNome = document.getElementById('anteprima-nome');
+const annuncio = document.getElementById('annuncio');
+
+const cielo = { costellazioni: [], foto: [], scelte: new Set(), nomeCartella: '' };
+
+const annuncia = (testo) => { annuncio.textContent = ''; setTimeout(() => { annuncio.textContent = testo; }, 30); };
+const foto1 = (n, una, tante) => (n === 1 ? una : tante.replace('#', n));
+
+async function apriCartella() {
+  let scelta;
+  try {
+    scelta = await scegliCartella();
+  } catch (e) {
+    mostraSoglia('');
+    sogliaNota.textContent = e.name === 'NotAllowedError'
+      ? 'Il browser non mi ha dato il permesso di leggere la cartella. Riprova e scegli «Visualizza file».'
+      : 'Non sono riuscito ad aprire la cartella. Riprova, oppure scegline un\'altra.';
+    return;
+  }
+  if (!scelta) return;
+  if (!scelta.file.length) {
+    mostraSoglia(`Nella cartella «${scelta.nome}» non ho trovato foto. Prova con un'altra.`);
+    return;
+  }
+  mostraSoglia(`Sto guardando le foto: 0 di ${scelta.file.length}.`);
+  const tasto = document.getElementById('cmd-apri');
+  tasto.disabled = true;
+  const { foto, scartati } = await guardaTutte(scelta.file, (fatte, tutte) => {
+    sogliaNota.textContent = `Sto guardando le foto: ${fatte} di ${tutte}.`;
+  });
+  tasto.disabled = false;
+  if (!foto.length) {
+    mostraSoglia(`Le foto della cartella «${scelta.nome}» non si aprono. Prova con un'altra.`);
+    return;
+  }
+  for (const f of cielo.foto) URL.revokeObjectURL(f.miniatura);
+  cielo.foto = foto;
+  cielo.nomeCartella = scelta.nome;
+  cielo.costellazioni = raccogliCostellazioni(foto);
+  cielo.scelte = new Set();
+  mostraCielo(scartati);
+}
+
+function mostraSoglia(nota) {
+  volta.hidden = true;
+  soglia.hidden = false;
+  sogliaNota.textContent = nota;
+}
+
+function mostraCielo(scartati) {
+  soglia.hidden = true;
+  volta.hidden = false;
+  const n = cielo.foto.length, c = cielo.costellazioni.length;
+  let conto = `${foto1(n, 'Una foto', '# foto')} della cartella «${cielo.nomeCartella}», ${foto1(c, 'in una costellazione', 'in # costellazioni')}.`;
+  if (scartati.length) conto += ` ${foto1(scartati.length, 'Un file non si apre e resta fuori', '# file non si aprono e restano fuori')}.`;
+  testataConto.textContent = conto;
+  disponiFirmamento();
+  aggiornaScelta(false);
+  annuncia(`Ho trovato ${foto1(n, 'una foto', '# foto')} ${foto1(c, 'in una costellazione', 'in # costellazioni')}.`);
+  document.getElementById('titolo-volta').focus({ preventScroll: true });
+}
+
+// ---- Disporre le costellazioni nel cielo
+function disponiFirmamento() {
+  nascondiAnteprima();
+  firmamento.replaceChildren();
+  const larghezza = firmamento.clientWidth || window.innerWidth;
+  const quante = cielo.costellazioni.length;
+  const colonne = Math.max(1, Math.min(5, quante, Math.floor(larghezza / 280)));
+  // Poche costellazioni stanno al centro, più grandi; tante riempiono il cielo riga per riga
+  const lato = Math.min(larghezza / colonne, 440);
+  const margine = (larghezza - lato * colonne) / 2;
+  const raggi = cielo.costellazioni.map((c) => Math.max(56, Math.min(lato * 0.33, 30 * Math.sqrt(c.foto.length) + 40)));
+  const righe = [];
+  for (let i = 0; i < quante; i += colonne) righe.push(Math.max(...raggi.slice(i, i + colonne)) * 2 + 92);
+  const totale = righe.reduce((a, b) => a + b, 0);
+  let y = Math.max(0, (firmamento.clientHeight - totale) / 2);
+  cielo.costellazioni.forEach((c, i) => {
+    const riga = Math.floor(i / colonne), colonna = i % colonne;
+    if (colonna === 0 && riga > 0) y += righe[riga - 1];
+    // l'ultima riga, se non è piena, sta al centro
+    const inRiga = Math.min(colonne, quante - riga * colonne);
+    const x = margine + (colonne - inRiga) * lato / 2 + colonna * lato;
+    firmamento.append(disegnaCostellazione(c, x, y, lato, righe[riga], raggi[i]));
+  });
+  y += righe[righe.length - 1] || 0;
+  const fondo = document.createElement('div');
+  fondo.className = 'firmamento-fondo';
+  fondo.style.top = `${y}px`;
+  firmamento.append(fondo);
+}
+
+function disegnaCostellazione(c, x, y, lato, altezza, raggio) {
+  const gruppo = document.createElement('div');
+  gruppo.className = 'costellazione';
+  gruppo.setAttribute('role', 'group');
+  gruppo.dataset.id = c.id;
+  Object.assign(gruppo.style, { left: `${x}px`, top: `${y}px`, width: `${lato}px`, height: `${altezza}px` });
+  const cx = lato / 2, cy = (altezza - 92) / 2 + 24;
+  // Le stelle a girasole: ognuna ha il suo posto, nessuna sopra l'altra
+  let seme = 1 + c.id * 7919 + c.foto.length;
+  const caso = () => { seme = (seme * 16807) % 2147483647; return seme / 2147483647; };
+  const n = c.foto.length;
+  const posti = c.foto.map((f, k) => {
+    const a = k * 2.39996 + caso() * 0.5;
+    const d = raggio * Math.sqrt((k + 0.6) / (n + 0.6)) * (0.85 + caso() * 0.15);
+    return { f, x: cx + Math.cos(a) * d * 1.15, y: cy + Math.sin(a) * d * 0.88 };
+  });
+  // Le linee: ogni stella si lega alla più vicina già legata
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'costellazione-linee');
+  svg.setAttribute('width', lato); svg.setAttribute('height', altezza);
+  svg.setAttribute('aria-hidden', 'true');
+  const legate = [posti[0]];
+  for (const p of posti.slice(1)) {
+    let vicina = legate[0], dv = Infinity;
+    for (const q of legate) { const d = (q.x - p.x) ** 2 + (q.y - p.y) ** 2; if (d < dv) { dv = d; vicina = q; } }
+    const linea = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    linea.setAttribute('x1', vicina.x); linea.setAttribute('y1', vicina.y);
+    linea.setAttribute('x2', p.x); linea.setAttribute('y2', p.y);
+    svg.append(linea);
+    legate.push(p);
+  }
+  gruppo.append(svg);
+
+  const stelle = document.createElement('div');
+  stelle.className = 'stelle';
+  posti.forEach((p, k) => {
+    const s = document.createElement('button');
+    s.type = 'button';
+    s.className = 'stella';
+    s.dataset.foto = p.f.id;
+    s.tabIndex = k === 0 ? 0 : -1;
+    s.setAttribute('aria-pressed', cielo.scelte.has(p.f.id) ? 'true' : 'false');
+    s.setAttribute('aria-label', `${p.f.nome}, ${dataInParole(p.f.data)}`);
+    const [r, v, b] = p.f.colore;
+    s.style.setProperty('--luce', `rgb(${Math.round(r * 0.45 + 255 * 0.55)}, ${Math.round(v * 0.45 + 236 * 0.55)}, ${Math.round(b * 0.45 + 200 * 0.55)})`);
+    s.style.setProperty('--fase', `${(k * 0.37) % 3}s`);
+    s.style.left = `${p.x}px`; s.style.top = `${p.y}px`;
+    stelle.append(s);
+  });
+  gruppo.append(stelle);
+
+  const etichetta = document.createElement('div');
+  etichetta.className = 'etichetta';
+  etichetta.style.top = `${altezza - 50}px`;
+  const nome = document.createElement('button');
+  nome.type = 'button';
+  nome.className = 'nome-costellazione';
+  nome.id = `nome-costellazione-${c.id}`;
+  nome.innerHTML = '<span class="nome-testo"></span> <span class="nome-conto"></span>';
+  nome.querySelector('.nome-testo').textContent = c.nome;
+  nome.querySelector('.nome-conto').textContent = `· ${foto1(c.foto.length, 'una foto', '# foto')}`;
+  const matita = document.createElement('button');
+  matita.type = 'button';
+  matita.className = 'cambia-nome';
+  matita.setAttribute('aria-label', `Cambia il nome di «${c.nome}»`);
+  matita.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg>';
+  etichetta.append(nome, matita);
+  gruppo.append(etichetta);
+  gruppo.setAttribute('aria-labelledby', nome.id);
+  return gruppo;
+}
+
+// ---- Scegliere
+function costellazioneDi(elemento) {
+  const g = elemento.closest('.costellazione');
+  return g ? cielo.costellazioni.find((c) => String(c.id) === g.dataset.id) : null;
+}
+
+function aggiornaScelta(annunciare = true) {
+  for (const s of firmamento.querySelectorAll('.stella')) s.setAttribute('aria-pressed', cielo.scelte.has(Number(s.dataset.foto)) ? 'true' : 'false');
+  for (const g of firmamento.querySelectorAll('.costellazione')) {
+    const c = cielo.costellazioni.find((k) => String(k.id) === g.dataset.id);
+    const prese = c.foto.filter((f) => cielo.scelte.has(f.id)).length;
+    g.querySelector('.nome-costellazione').setAttribute('aria-pressed', prese === c.foto.length ? 'true' : 'false');
+    g.classList.toggle('in-parte', prese > 0 && prese < c.foto.length);
+  }
+  const n = cielo.scelte.size;
+  sceltaTesto.textContent = n ? `Hai scelto ${foto1(n, 'una foto', '# foto')}.` : 'Scegli una costellazione, oppure le stelle una per una.';
+  togliScelta.hidden = n === 0;
+  if (annunciare) annuncia(sceltaTesto.textContent);
+}
+
+firmamento.addEventListener('click', (e) => {
+  const stella = e.target.closest('.stella');
+  if (stella) {
+    const id = Number(stella.dataset.foto);
+    if (cielo.scelte.has(id)) cielo.scelte.delete(id); else cielo.scelte.add(id);
+    aggiornaScelta();
+    return;
+  }
+  const nome = e.target.closest('.nome-costellazione');
+  if (nome) {
+    const c = costellazioneDi(nome);
+    const tutte = c.foto.every((f) => cielo.scelte.has(f.id));
+    for (const f of c.foto) { if (tutte) cielo.scelte.delete(f.id); else cielo.scelte.add(f.id); }
+    aggiornaScelta();
+    return;
+  }
+  const matita = e.target.closest('.cambia-nome');
+  if (matita) cominciaNome(matita);
+});
+
+togliScelta.addEventListener('click', () => {
+  cielo.scelte.clear();
+  aggiornaScelta();
+  const primo = firmamento.querySelector('.nome-costellazione');
+  if (primo) primo.focus();
+});
+
+// ---- Con la tastiera, le frecce si muovono tra le stelle di una costellazione
+firmamento.addEventListener('keydown', (e) => {
+  const stella = e.target.closest('.stella');
+  if (!stella) return;
+  const tutte = [...stella.parentElement.children];
+  const i = tutte.indexOf(stella);
+  const passo = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+  let j = null;
+  if (passo) j = (i + passo + tutte.length) % tutte.length;
+  else if (e.key === 'Home') j = 0;
+  else if (e.key === 'End') j = tutte.length - 1;
+  else if (e.key === 'Escape') { nascondiAnteprima(); return; }
+  if (j === null) return;
+  e.preventDefault();
+  stella.tabIndex = -1;
+  tutte[j].tabIndex = 0;
+  tutte[j].focus();
+});
+
+// ---- L'anteprima: la foto di una stella, sopra o sotto la stella
+function mostraAnteprima(stella) {
+  const f = cielo.foto.find((k) => k.id === Number(stella.dataset.foto));
+  if (!f) return;
+  const lato = 200;
+  const w = f.w >= f.h ? lato : Math.round(lato * f.w / f.h);
+  const h = f.w >= f.h ? Math.round(lato * f.h / f.w) : lato;
+  anteprimaFoto.src = f.miniatura;
+  anteprimaFoto.width = w; anteprimaFoto.height = h;
+  anteprimaNome.textContent = f.nome;
+  anteprima.hidden = false;
+  const r = stella.getBoundingClientRect();
+  const alta = anteprima.offsetHeight, larga = anteprima.offsetWidth;
+  const sx = r.left + r.width / 2;
+  let top = r.top - alta - 10;
+  if (top < 8) top = r.bottom + 10;
+  top = Math.min(top, window.innerHeight - alta - 8);
+  anteprima.style.left = `${Math.max(8, Math.min(window.innerWidth - larga - 8, sx - larga / 2))}px`;
+  anteprima.style.top = `${Math.max(8, top)}px`;
+}
+function nascondiAnteprima() { anteprima.hidden = true; }
+
+firmamento.addEventListener('pointerover', (e) => { const s = e.target.closest('.stella'); if (s) mostraAnteprima(s); });
+firmamento.addEventListener('pointerout', (e) => { if (e.target.closest('.stella')) nascondiAnteprima(); });
+firmamento.addEventListener('focusin', (e) => { const s = e.target.closest('.stella'); if (s && s.matches(':focus-visible')) mostraAnteprima(s); });
+firmamento.addEventListener('focusout', (e) => { if (e.target.closest('.stella')) nascondiAnteprima(); });
+firmamento.addEventListener('scroll', nascondiAnteprima);
+
+// ---- Cambiare il nome di una costellazione
+function cominciaNome(matita) {
+  const c = costellazioneDi(matita);
+  const etichetta = matita.parentElement;
+  const campo = document.createElement('input');
+  campo.type = 'text';
+  campo.className = 'campo-nome';
+  campo.value = c.nome;
+  campo.maxLength = 60;
+  campo.setAttribute('aria-label', 'Nuovo nome della costellazione. Invio per tenerlo, Esc per lasciare stare.');
+  etichetta.hidden = true;
+  etichetta.after(campo);
+  campo.style.top = etichetta.style.top;
+  campo.focus();
+  campo.select();
+  let finito = false;
+  const fine = (tenere) => {
+    if (finito) return;
+    finito = true;
+    const nuovo = campo.value.trim().replace(/\s+/g, ' ');
+    if (tenere && nuovo && nuovo !== c.nome) {
+      c.nome = nuovo;
+      etichetta.querySelector('.nome-testo').textContent = nuovo;
+      matita.setAttribute('aria-label', `Cambia il nome di «${nuovo}»`);
+      annuncia(`Il nome ora è «${nuovo}».`);
+    }
+    campo.remove();
+    etichetta.hidden = false;
+    matita.focus();
+  };
+  campo.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); fine(true); }
+    if (e.key === 'Escape') { e.preventDefault(); fine(false); }
+  });
+  campo.addEventListener('blur', () => fine(true));
+}
+
+// ---- Avvio
+document.getElementById('cmd-apri').addEventListener('click', apriCartella);
+document.getElementById('cmd-altra-cartella').addEventListener('click', apriCartella);
+let attesaRidisegno = 0;
+window.addEventListener('resize', () => {
+  if (volta.hidden) return;
+  clearTimeout(attesaRidisegno);
+  attesaRidisegno = setTimeout(() => { disponiFirmamento(); aggiornaScelta(false); }, 150);
+});
 
 })();
 </script>

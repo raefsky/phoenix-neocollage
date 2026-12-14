@@ -112,26 +112,41 @@ button { font: inherit; color: inherit; }
 .firmamento-fondo { position: absolute; left: 0; width: 1px; height: 24px; }
 .costellazione { position: absolute; }
 .costellazione-linee { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
-.costellazione-linee line { stroke: rgba(246, 233, 216, .22); stroke-width: 1; stroke-dasharray: 2 5; }
+.costellazione-linee line { stroke: rgba(196, 212, 255, .3); stroke-width: .9; stroke-linecap: round; }
+.costellazione-linee .stellina { fill: #e8ecff; }
 .costellazione:hover .costellazione-linee line,
-.costellazione:focus-within .costellazione-linee line { stroke: rgba(255, 198, 90, .7); stroke-width: 1.4; }
+.costellazione:has(:focus-visible) .costellazione-linee line { stroke: rgba(255, 198, 90, .7); stroke-width: 1.2; }
 
 .stella {
   position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px;
   padding: 0; border: 0; background: transparent; border-radius: 50%;
   cursor: pointer;
 }
+/* Il nucleo e l'alone: ogni stella ha la sua grandezza e il suo colore */
 .stella::before {
   content: ''; position: absolute; left: 50%; top: 50%;
-  width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%;
-  background: #fffaf0;
-  box-shadow: 0 0 6px 2px var(--luce), 0 0 16px 4px rgba(200, 210, 255, .25);
-  animation: brillio 3.2s ease-in-out var(--fase) infinite alternate;
+  width: var(--nucleo); height: var(--nucleo); transform: translate(-50%, -50%); border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 35%, var(--luce) 75%);
+  box-shadow: 0 0 calc(var(--alone) * .5) calc(var(--alone) * .12) var(--luce), 0 0 var(--alone) calc(var(--alone) * .2) rgba(190, 205, 255, calc(var(--forza) * .35));
+  opacity: var(--forza);
+  animation: scintilla var(--ritmo) ease-in-out var(--fase) infinite alternate;
 }
-.stella:hover::before, .stella:focus-visible::before { box-shadow: 0 0 8px 3px var(--luce), 0 0 22px 7px rgba(255, 198, 90, .55); }
+/* Le stelle più chiare hanno i raggi a croce, come nelle foto del cielo */
+.raggi {
+  position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; transform: translate(-50%, -50%);
+  pointer-events: none; opacity: .55;
+  background:
+    linear-gradient(90deg, transparent, var(--luce) 50%, transparent) center / 100% 1px no-repeat,
+    linear-gradient(0deg, transparent, var(--luce) 50%, transparent) center / 1px 100% no-repeat;
+}
+.stella:hover::before, .stella:focus-visible::before {
+  opacity: 1;
+  box-shadow: 0 0 8px 3px var(--luce), 0 0 22px 7px rgba(255, 198, 90, .55);
+}
 .stella[aria-pressed="true"]::before {
-  width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px;
-  background: #fff1c2;
+  width: calc(var(--nucleo) + 3px); height: calc(var(--nucleo) + 3px);
+  opacity: 1;
+  background: radial-gradient(circle, #fff 0 35%, #fff1c2 75%);
   box-shadow: 0 0 8px 3px var(--oro), 0 0 24px 8px rgba(255, 106, 42, .55);
 }
 .stella[aria-pressed="true"]::after {
@@ -139,7 +154,7 @@ button { font: inherit; color: inherit; }
   border: 1.5px solid var(--oro);
 }
 .stella:focus-visible { outline-offset: 0; border-radius: 50%; }
-@keyframes brillio { from { opacity: .7; } to { opacity: 1; } }
+@keyframes scintilla { from { filter: brightness(.82); } to { filter: brightness(1.12); } }
 
 .etichetta {
   position: absolute; left: 0; right: 0;
@@ -237,7 +252,7 @@ button { font: inherit; color: inherit; }
 
 <dialog class="scheda" id="scheda-info" aria-labelledby="titolo-info">
   <h2 id="titolo-info">Phoenix NeoCollage</h2>
-  <p class="scheda-versione">Versione 0.2.0</p>
+  <p class="scheda-versione">Versione 0.2.1</p>
   <h3>Le tue foto</h3>
   <p>Le foto restano sul tuo computer. L'app non le invia a nessuno: non c'è un server e non serve un account. Le foto originali non si toccano mai.</p>
   <h3>Licenza</h3>
@@ -274,11 +289,43 @@ const stelle = [];
   }
 }
 
+// La Via Lattea: una fascia di polvere di stelle, di traverso. Si disegna una volta per misura di finestra.
+const viaLattea = document.createElement('canvas');
+function preparaViaLattea(w, h, dpr) {
+  viaLattea.width = Math.round(w * dpr); viaLattea.height = Math.round(h * dpr);
+  const g = viaLattea.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  let seme = 11;
+  const caso = () => { seme = (seme * 16807) % 2147483647; return seme / 2147483647; };
+  const gauss = () => (caso() + caso() + caso() + caso() - 2) / 2;
+  // la fascia va dal basso a sinistra all'alto a destra
+  const ax = -0.1 * w, ay = 0.95 * h, bx = 1.1 * w, by = 0.05 * h;
+  const lung = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / lung, uy = (by - ay) / lung;
+  const larga = Math.min(w, h) * 0.16;
+  for (let i = 0; i < 14; i++) {
+    const t = i / 13, x = ax + (bx - ax) * t, y = ay + (by - ay) * t;
+    const nube = g.createRadialGradient(x, y, 0, x, y, larga * (1.6 + caso()));
+    nube.addColorStop(0, i % 3 ? 'rgba(190, 200, 235, 0.035)' : 'rgba(255, 214, 170, 0.04)');
+    nube.addColorStop(1, 'rgba(190, 200, 235, 0)');
+    g.fillStyle = nube;
+    g.fillRect(x - larga * 3, y - larga * 3, larga * 6, larga * 6);
+  }
+  for (let i = 0; i < 1400; i++) {
+    const t = caso(), d = gauss() * larga;
+    const x = ax + ux * lung * t - uy * d, y = ay + uy * lung * t + ux * d;
+    g.globalAlpha = 0.06 + caso() * 0.22;
+    g.fillStyle = caso() < 0.8 ? '#e6eaff' : '#ffe2bc';
+    g.fillRect(x, y, 0.6 + caso() * 0.7, 0.6 + caso() * 0.7);
+  }
+  g.globalAlpha = 1;
+}
+
 function disegnaCielo(tempo) {
   const dpr = window.devicePixelRatio || 1;
   const w = tela.clientWidth, h = tela.clientHeight;
   if (tela.width !== Math.round(w * dpr) || tela.height !== Math.round(h * dpr)) {
     tela.width = Math.round(w * dpr); tela.height = Math.round(h * dpr);
+    preparaViaLattea(w, h, dpr);
   }
   pennello.setTransform(dpr, 0, 0, dpr, 0, 0);
   pennello.clearRect(0, 0, w, h);
@@ -288,6 +335,9 @@ function disegnaCielo(tempo) {
   bagliore.addColorStop(1, 'rgba(255, 106, 42, 0)');
   pennello.fillStyle = bagliore;
   pennello.fillRect(0, 0, w, h);
+  pennello.setTransform(1, 0, 0, 1, 0, 0);
+  pennello.drawImage(viaLattea, 0, 0);
+  pennello.setTransform(dpr, 0, 0, dpr, 0, 0);
   for (const s of stelle) {
     const brillio = menoMovimento.matches ? 1 : 0.75 + 0.25 * Math.sin(s.fase + tempo / 1000 * s.passo);
     pennello.globalAlpha = s.luce * brillio;
@@ -688,29 +738,85 @@ function disegnaCostellazione(c, x, y, lato, altezza, raggio) {
   gruppo.dataset.id = c.id;
   Object.assign(gruppo.style, { left: `${x}px`, top: `${y}px`, width: `${lato}px`, height: `${altezza}px` });
   const cx = lato / 2, cy = (altezza - 92) / 2 + 24;
-  // Le stelle a girasole: ognuna ha il suo posto, nessuna sopra l'altra
-  let seme = 1 + c.id * 7919 + c.foto.length;
+  // Le stelle si dispongono come in una costellazione vera: una catena di passi diversi,
+  // che ogni tanto si dirama da una stella già messa. I passi del disegno sono le linee.
+  let seme = 1 + c.id * 7919 + c.foto.length * 104729;
   const caso = () => { seme = (seme * 16807) % 2147483647; return seme / 2147483647; };
   const n = c.foto.length;
+  const punti = [{ x: 0, y: 0, dir: caso() * Math.PI * 2 }];
+  const linee = [];
+  for (let k = 1; k < n; k++) {
+    let messo = null;
+    for (let tentativo = 0; tentativo < 40 && !messo; tentativo++) {
+      // di solito si prosegue dall'ultima stella; a volte si riparte da una qualsiasi
+      const da = caso() < 0.72 || k < 3 ? k - 1 : Math.floor(caso() * k);
+      const base = punti[da];
+      const svolta = (caso() - 0.5) * (tentativo < 20 ? 2.4 : 6.2);
+      const dir = base.dir + svolta;
+      const passo = 0.7 + caso() * 0.9;
+      const q = { x: base.x + Math.cos(dir) * passo, y: base.y + Math.sin(dir) * passo, dir };
+      if (punti.every((p) => Math.hypot(p.x - q.x, p.y - q.y) > 0.62)) { messo = q; linee.push([da, k]); }
+    }
+    if (!messo) {
+      // nessun posto libero vicino: la stella va un po' più in là, legata alla più vicina
+      const ang = caso() * Math.PI * 2, d = 1.5 + Math.sqrt(k);
+      messo = { x: Math.cos(ang) * d, y: Math.sin(ang) * d, dir: ang };
+      let vicina = 0, dv = Infinity;
+      punti.forEach((p, i) => { const dd = Math.hypot(p.x - messo.x, p.y - messo.y); if (dd < dv) { dv = dd; vicina = i; } });
+      linee.push([vicina, k]);
+    }
+    punti.push(messo);
+  }
+  // Come in certe costellazioni vere, a volte la figura si chiude su sé stessa
+  if (n >= 5 && caso() < 0.5) {
+    const legate = new Set(linee.map(([i, j]) => `${Math.min(i, j)}-${Math.max(i, j)}`));
+    let migliore = null, dm = Infinity;
+    for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) {
+      const d = Math.hypot(punti[i].x - punti[j].x, punti[i].y - punti[j].y);
+      if (!legate.has(`${i}-${j}`) && d < dm && d < 1.8) { dm = d; migliore = [i, j]; }
+    }
+    if (migliore) linee.push(migliore);
+  }
+  // La figura entra nel suo posto del cielo, senza ingrandirsi troppo
+  const xs = punti.map((p) => p.x), ys = punti.map((p) => p.y);
+  const largaF = Math.max(...xs) - Math.min(...xs) || 1, altaF = Math.max(...ys) - Math.min(...ys) || 1;
+  const scala = Math.min(raggio * 2.3 / largaF, raggio * 1.75 / altaF, 64);
+  const mx = (Math.max(...xs) + Math.min(...xs)) / 2, my = (Math.max(...ys) + Math.min(...ys)) / 2;
+  // Ogni stella ha la sua luce: poche molto chiare, tante deboli, come nel cielo vero
+  const COLORI_STELLE = [[202, 215, 255], [240, 242, 255], [255, 246, 234], [255, 231, 180], [255, 206, 160]];
   const posti = c.foto.map((f, k) => {
-    const a = k * 2.39996 + caso() * 0.5;
-    const d = raggio * Math.sqrt((k + 0.6) / (n + 0.6)) * (0.85 + caso() * 0.15);
-    return { f, x: cx + Math.cos(a) * d * 1.15, y: cy + Math.sin(a) * d * 0.88 };
+    const luce = 0.4 + 0.6 * caso() ** 1.8;
+    return { f, luce, x: cx + (punti[k].x - mx) * scala, y: cy + (punti[k].y - my) * scala, tinta: COLORI_STELLE[Math.floor(caso() * 5)] };
   });
-  // Le linee: ogni stella si lega alla più vicina già legata
+  const piuChiare = new Set([...posti].sort((p, q) => q.luce - p.luce).slice(0, n >= 6 ? 2 : 1).map((p) => p.f.id));
+
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('class', 'costellazione-linee');
   svg.setAttribute('width', lato); svg.setAttribute('height', altezza);
   svg.setAttribute('aria-hidden', 'true');
-  const legate = [posti[0]];
-  for (const p of posti.slice(1)) {
-    let vicina = legate[0], dv = Infinity;
-    for (const q of legate) { const d = (q.x - p.x) ** 2 + (q.y - p.y) ** 2; if (d < dv) { dv = d; vicina = q; } }
+  // Stelline lontane, che non sono foto: danno profondità al pezzo di cielo
+  for (let i = 0; i < 14 + n; i++) {
+    const x = cx + (caso() - 0.5) * raggio * 3, y = cy + (caso() - 0.5) * raggio * 2.2;
+    if (posti.some((p) => Math.hypot(p.x - x, p.y - y) < 14)) continue;
+    const puntino = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    puntino.setAttribute('cx', x); puntino.setAttribute('cy', y);
+    puntino.setAttribute('r', (0.35 + caso() * 0.6).toFixed(2));
+    puntino.setAttribute('class', 'stellina');
+    puntino.setAttribute('opacity', (0.2 + caso() * 0.4).toFixed(2));
+    svg.append(puntino);
+  }
+  // Le linee si fermano un poco prima delle stelle, come nelle carte del cielo
+  const nucleo = (p) => 2 + p.luce * 4;
+  for (const [i, j] of linee) {
+    const p = posti[i], q = posti[j];
+    const d = Math.hypot(q.x - p.x, q.y - p.y);
+    const ux = (q.x - p.x) / d, uy = (q.y - p.y) / d;
+    const gp = nucleo(p) + 5, gq = nucleo(q) + 5;
+    if (d <= gp + gq) continue;
     const linea = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-    linea.setAttribute('x1', vicina.x); linea.setAttribute('y1', vicina.y);
-    linea.setAttribute('x2', p.x); linea.setAttribute('y2', p.y);
+    linea.setAttribute('x1', p.x + ux * gp); linea.setAttribute('y1', p.y + uy * gp);
+    linea.setAttribute('x2', q.x - ux * gq); linea.setAttribute('y2', q.y - uy * gq);
     svg.append(linea);
-    legate.push(p);
   }
   gruppo.append(svg);
 
@@ -719,15 +825,26 @@ function disegnaCostellazione(c, x, y, lato, altezza, raggio) {
   posti.forEach((p, k) => {
     const s = document.createElement('button');
     s.type = 'button';
-    s.className = 'stella';
+    s.className = piuChiare.has(p.f.id) ? 'stella chiara' : 'stella';
     s.dataset.foto = p.f.id;
     s.tabIndex = k === 0 ? 0 : -1;
     s.setAttribute('aria-pressed', cielo.scelte.has(p.f.id) ? 'true' : 'false');
     s.setAttribute('aria-label', `${p.f.nome}, ${dataInParole(p.f.data)}`);
-    const [r, v, b] = p.f.colore;
-    s.style.setProperty('--luce', `rgb(${Math.round(r * 0.45 + 255 * 0.55)}, ${Math.round(v * 0.45 + 236 * 0.55)}, ${Math.round(b * 0.45 + 200 * 0.55)})`);
-    s.style.setProperty('--fase', `${(k * 0.37) % 3}s`);
+    // Il colore: quello di una stella vera, con un velo del colore della foto
+    const [r, v, b] = p.f.colore, [sr, sv, sb] = p.tinta;
+    s.style.setProperty('--luce', `rgb(${Math.round(sr * 0.7 + r * 0.3)}, ${Math.round(sv * 0.7 + v * 0.3)}, ${Math.round(sb * 0.7 + b * 0.3)})`);
+    s.style.setProperty('--nucleo', `${(nucleo(p) * 1.15).toFixed(1)}px`);
+    s.style.setProperty('--alone', `${(4 + p.luce * 14).toFixed(1)}px`);
+    s.style.setProperty('--forza', (0.35 + p.luce * 0.55).toFixed(2));
+    s.style.setProperty('--fase', `${(caso() * 4).toFixed(2)}s`);
+    s.style.setProperty('--ritmo', `${(2.4 + caso() * 3).toFixed(2)}s`);
     s.style.left = `${p.x}px`; s.style.top = `${p.y}px`;
+    if (piuChiare.has(p.f.id)) {
+      const raggi = document.createElement('span');
+      raggi.className = 'raggi';
+      raggi.setAttribute('aria-hidden', 'true');
+      s.append(raggi);
+    }
     stelle.append(s);
   });
   gruppo.append(stelle);

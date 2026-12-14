@@ -27,26 +27,41 @@
 .firmamento-fondo { position: absolute; left: 0; width: 1px; height: 24px; }
 .costellazione { position: absolute; }
 .costellazione-linee { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
-.costellazione-linee line { stroke: rgba(246, 233, 216, .22); stroke-width: 1; stroke-dasharray: 2 5; }
+.costellazione-linee line { stroke: rgba(196, 212, 255, .3); stroke-width: .9; stroke-linecap: round; }
+.costellazione-linee .stellina { fill: #e8ecff; }
 .costellazione:hover .costellazione-linee line,
-.costellazione:focus-within .costellazione-linee line { stroke: rgba(255, 198, 90, .7); stroke-width: 1.4; }
+.costellazione:has(:focus-visible) .costellazione-linee line { stroke: rgba(255, 198, 90, .7); stroke-width: 1.2; }
 
 .stella {
   position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px;
   padding: 0; border: 0; background: transparent; border-radius: 50%;
   cursor: pointer;
 }
+/* Il nucleo e l'alone: ogni stella ha la sua grandezza e il suo colore */
 .stella::before {
   content: ''; position: absolute; left: 50%; top: 50%;
-  width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%;
-  background: #fffaf0;
-  box-shadow: 0 0 6px 2px var(--luce), 0 0 16px 4px rgba(200, 210, 255, .25);
-  animation: brillio 3.2s ease-in-out var(--fase) infinite alternate;
+  width: var(--nucleo); height: var(--nucleo); transform: translate(-50%, -50%); border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 35%, var(--luce) 75%);
+  box-shadow: 0 0 calc(var(--alone) * .5) calc(var(--alone) * .12) var(--luce), 0 0 var(--alone) calc(var(--alone) * .2) rgba(190, 205, 255, calc(var(--forza) * .35));
+  opacity: var(--forza);
+  animation: scintilla var(--ritmo) ease-in-out var(--fase) infinite alternate;
 }
-.stella:hover::before, .stella:focus-visible::before { box-shadow: 0 0 8px 3px var(--luce), 0 0 22px 7px rgba(255, 198, 90, .55); }
+/* Le stelle più chiare hanno i raggi a croce, come nelle foto del cielo */
+.raggi {
+  position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; transform: translate(-50%, -50%);
+  pointer-events: none; opacity: .55;
+  background:
+    linear-gradient(90deg, transparent, var(--luce) 50%, transparent) center / 100% 1px no-repeat,
+    linear-gradient(0deg, transparent, var(--luce) 50%, transparent) center / 1px 100% no-repeat;
+}
+.stella:hover::before, .stella:focus-visible::before {
+  opacity: 1;
+  box-shadow: 0 0 8px 3px var(--luce), 0 0 22px 7px rgba(255, 198, 90, .55);
+}
 .stella[aria-pressed="true"]::before {
-  width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px;
-  background: #fff1c2;
+  width: calc(var(--nucleo) + 3px); height: calc(var(--nucleo) + 3px);
+  opacity: 1;
+  background: radial-gradient(circle, #fff 0 35%, #fff1c2 75%);
   box-shadow: 0 0 8px 3px var(--oro), 0 0 24px 8px rgba(255, 106, 42, .55);
 }
 .stella[aria-pressed="true"]::after {
@@ -54,7 +69,7 @@
   border: 1.5px solid var(--oro);
 }
 .stella:focus-visible { outline-offset: 0; border-radius: 50%; }
-@keyframes brillio { from { opacity: .7; } to { opacity: 1; } }
+@keyframes scintilla { from { filter: brightness(.82); } to { filter: brightness(1.12); } }
 
 .etichetta {
   position: absolute; left: 0; right: 0;

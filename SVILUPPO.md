@@ -48,8 +48,9 @@ Le prove automatiche si chiamano `strumenti/prova-*.mjs` e girano in Chromium co
 
 ```bash
 node strumenti/prova-fondamenta.mjs
+node strumenti/prova-cielo.mjs
 ```
 
-Le foto di prova sono disegnate dal codice in `strumenti/foto-prova.mjs`: quindici foto in tre giornate, di forme diverse, con la data di scatto scritta dentro come fa una fotocamera, più due foto quasi uguali e una mossa. Mai foto vere di persone.
+Le foto di prova sono disegnate dal codice in `strumenti/foto-prova.mjs`: quindici foto in tre giornate, di forme diverse, con la data di scatto scritta dentro come fa una fotocamera, più due foto quasi uguali e una mossa. `scriviFoto` scrive un elenco qualsiasi, anche foto senza data o in PNG. Mai foto vere di persone.
 
 Serve solo Node per montare. Per icone e prove servono Playwright e Chromium.

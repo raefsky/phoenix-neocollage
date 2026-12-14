@@ -26,6 +26,14 @@ export const FOTO_PROVA = [
 ];
 
 export async function scriviFotoProva(pagina, nomeCartella = 'Prova') {
+  await scriviFoto(pagina, nomeCartella, FOTO_PROVA);
+}
+
+// Scrive le foto di un elenco qualsiasi: { nome, scena, w, h, data?, quasi?, mossa? }.
+// Senza data la foto non ha il blocco EXIF, come una foto passata per un programma che lo toglie.
+// Un nome che finisce in .png fa una PNG, che non ha mai la data di scatto.
+export const SCENE = ['mare', 'ritratto', 'gruppo', 'bordo', 'montagna', 'fiori', 'faro', 'citta', 'festa', 'torta', 'strisce'];
+export async function scriviFoto(pagina, nomeCartella, elenco) {
   await pagina.evaluate(async ({ nomeCartella, elenco }) => {
     const cartella = await (await navigator.storage.getDirectory()).getDirectoryHandle(nomeCartella, { create: true });
 
@@ -137,10 +145,12 @@ export async function scriviFotoProva(pagina, nomeCartella = 'Prova') {
         for (let k = 0; k < 12; k++) g.drawImage(copia, k * 3 - 18, 0);
         g.globalAlpha = 1;
       }
-      const blob = await new Promise((ok) => tela.toBlob(ok, 'image/jpeg', 0.9));
-      const dati = conData(new Uint8Array(await blob.arrayBuffer()), f.data);
+      const png = /\.png$/i.test(f.nome);
+      const blob = await new Promise((ok) => tela.toBlob(ok, png ? 'image/png' : 'image/jpeg', 0.9));
+      const grezzi = new Uint8Array(await blob.arrayBuffer());
+      const dati = f.data && !png ? conData(grezzi, f.data) : grezzi;
       const w = await (await cartella.getFileHandle(f.nome, { create: true })).createWritable();
       await w.write(dati); await w.close();
     }
-  }, { nomeCartella, elenco: FOTO_PROVA });
+  }, { nomeCartella, elenco });
 }

@@ -1,0 +1,114 @@
+.solo-lettori { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+[hidden] { display: none !important; }
+
+.tasto-grande {
+  margin: 0 0 1.2rem;
+  background: var(--oro); color: var(--brace);
+  border: 0; border-radius: 999px;
+  padding: .75rem 1.8rem;
+  font-size: 1.2rem; font-weight: 500;
+  cursor: pointer;
+  box-shadow: 0 0 30px rgba(255, 198, 90, .25);
+}
+.tasto-grande:hover { background: #ffd47e; }
+.tasto-grande:disabled { opacity: .6; cursor: progress; }
+
+/* Il cielo delle foto */
+.volta { position: fixed; inset: 0; display: flex; flex-direction: column; }
+.testata {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: .3rem 1.2rem;
+  padding: 1rem 1.5rem .6rem;
+}
+.testata-titolo { margin: 0; font-size: 1.9rem; }
+.testata-titolo:focus { outline: none; }
+.testata-conto { margin: 0; color: var(--cenere); flex: 1 1 18rem; }
+
+.firmamento { position: relative; flex: 1; overflow-y: auto; overflow-x: hidden; }
+.firmamento-fondo { position: absolute; left: 0; width: 1px; height: 24px; }
+.costellazione { position: absolute; }
+.costellazione-linee { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.costellazione-linee line { stroke: rgba(246, 233, 216, .22); stroke-width: 1; stroke-dasharray: 2 5; }
+.costellazione:hover .costellazione-linee line,
+.costellazione:focus-within .costellazione-linee line { stroke: rgba(255, 198, 90, .7); stroke-width: 1.4; }
+
+.stella {
+  position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px;
+  padding: 0; border: 0; background: transparent; border-radius: 50%;
+  cursor: pointer;
+}
+.stella::before {
+  content: ''; position: absolute; left: 50%; top: 50%;
+  width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%;
+  background: #fffaf0;
+  box-shadow: 0 0 6px 2px var(--luce), 0 0 16px 4px rgba(200, 210, 255, .25);
+  animation: brillio 3.2s ease-in-out var(--fase) infinite alternate;
+}
+.stella:hover::before, .stella:focus-visible::before { box-shadow: 0 0 8px 3px var(--luce), 0 0 22px 7px rgba(255, 198, 90, .55); }
+.stella[aria-pressed="true"]::before {
+  width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px;
+  background: #fff1c2;
+  box-shadow: 0 0 8px 3px var(--oro), 0 0 24px 8px rgba(255, 106, 42, .55);
+}
+.stella[aria-pressed="true"]::after {
+  content: ''; position: absolute; inset: 4px; border-radius: 50%;
+  border: 1.5px solid var(--oro);
+}
+.stella:focus-visible { outline-offset: 0; border-radius: 50%; }
+@keyframes brillio { from { opacity: .7; } to { opacity: 1; } }
+
+.etichetta {
+  position: absolute; left: 0; right: 0;
+  display: flex; justify-content: center; align-items: center; gap: .15rem;
+  padding: 0 .5rem;
+}
+.nome-costellazione {
+  background: transparent; border: 1px solid transparent; border-radius: 999px;
+  padding: .2rem .8rem; cursor: pointer;
+  color: var(--pergamena); font-size: 1.05rem; line-height: 1.3;
+  max-width: calc(100% - 2.4rem); text-align: center;
+}
+.nome-conto { color: var(--cenere); }
+.costellazione:hover .nome-costellazione { color: #ffd98a; }
+.nome-costellazione[aria-pressed="true"] { border-color: rgba(255, 198, 90, .7); color: #ffd98a; background: rgba(255, 198, 90, .1); }
+.costellazione.in-parte .nome-costellazione { border-color: rgba(255, 198, 90, .35); border-style: dashed; }
+.cambia-nome {
+  flex: none; width: 2rem; height: 2rem; padding: .35rem;
+  background: transparent; border: 0; border-radius: 50%; cursor: pointer;
+  color: var(--cenere);
+}
+.cambia-nome:hover { color: var(--oro); background: rgba(255, 198, 90, .1); }
+.cambia-nome svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.campo-nome {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  width: min(18rem, calc(100% - 1rem));
+  font: inherit; font-size: 1.05rem; color: var(--pergamena);
+  background: #241c19; border: 1px solid var(--oro); border-radius: 8px; padding: .2rem .6rem;
+}
+
+/* La barra della scelta, in basso; a destra resta il posto per «Informazioni» */
+.scelta {
+  display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1rem;
+  min-height: 4.2rem; padding: .7rem 11rem .7rem 1.5rem;
+  border-top: 1px solid rgba(255, 198, 90, .18);
+  background: rgba(26, 20, 18, .85);
+}
+.scelta-testo { margin: 0; }
+
+/* L'anteprima di una stella */
+.anteprima {
+  position: fixed; z-index: 5; margin: 0; pointer-events: none;
+  padding: 6px 6px 4px; border-radius: 8px;
+  background: #241c19; border: 1px solid rgba(255, 198, 90, .45);
+  box-shadow: 0 0 30px rgba(255, 170, 90, .35);
+}
+.anteprima img { display: block; border-radius: 4px; }
+.anteprima figcaption { font-size: .9rem; color: var(--cenere); padding-top: 3px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.piede { z-index: 3; }
+
+@media (max-width: 600px) {
+  .scelta { padding-right: 1.5rem; padding-bottom: 4.5rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stella::before { animation: none; }
+}

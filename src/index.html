@@ -37,6 +37,27 @@
   <div class="scelta" id="scelta">
     <p class="scelta-testo" id="scelta-testo"></p>
     <button type="button" class="tasto" id="cmd-togli-scelta" hidden>Togli la scelta</button>
+    <button type="button" class="tasto-pieno" id="cmd-cadere" hidden>Fai cadere le braci</button>
+  </div>
+</section>
+
+<section class="cenere" id="cenere" hidden aria-labelledby="titolo-cenere">
+  <canvas class="carbone" id="carbone" aria-hidden="true"></canvas>
+  <header class="testata">
+    <h1 class="testata-titolo" id="titolo-cenere" tabindex="-1">La cenere</h1>
+    <p class="testata-conto" id="cenere-guida">Le braci accese entreranno nel collage. Un clic spegne una brace; passa sopra a una brace spenta per riaccenderla.</p>
+  </header>
+  <div class="focolare" id="focolare" role="group" aria-labelledby="titolo-cenere" aria-describedby="cenere-guida"></div>
+  <div class="scelta cenere-piede">
+    <div class="misura" id="misura">
+      <p class="misura-conto" id="misura-conto"></p>
+      <div class="misura-scala" aria-hidden="true">
+        <span class="misura-zona poche"></span><span class="misura-zona equilibrato"></span><span class="misura-zona ricco"></span>
+        <span class="misura-segno" id="misura-segno"></span>
+      </div>
+      <p class="misura-avviso" id="misura-avviso" aria-live="polite"></p>
+    </div>
+    <button type="button" class="tasto" id="cmd-torna-cielo">Torna al cielo</button>
   </div>
 </section>
 

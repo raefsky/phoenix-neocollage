@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phoenix NeoCollage</title>
+<meta name="description" content="Phoenix NeoCollage trasforma una raccolta di foto in un collage unico. Le foto restano sul tuo computer.">
+<meta name="theme-color" content="#1a1412">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone/icona.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icone/phoenix-180.png">
+<link rel="preload" href="caratteri/marcellus-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="caratteri/jost-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@@css@@
+</style>
+</head>
+<body>
+
+<canvas class="cielo" id="cielo" aria-hidden="true"></canvas>
+
+<main class="soglia">
+  <img class="soglia-logo" src="icone/icona.svg" alt="" width="112" height="112">
+  <h1>Phoenix NeoCollage</h1>
+  <p class="soglia-frase">Qui nascerà il cielo delle tue foto.</p>
+  <p class="soglia-nota">Per ora l'app sa solo aprirsi, anche senza internet. Le foto arriveranno con la prossima tappa.</p>
+</main>
+
+<footer class="piede">
+  <button type="button" class="tasto-info" id="cmd-info">Informazioni</button>
+</footer>
+
+<dialog class="scheda" id="scheda-info" aria-labelledby="titolo-info">
+  <h2 id="titolo-info">Phoenix NeoCollage</h2>
+  <p class="scheda-versione">Versione @@versione@@</p>
+  <h3>Le tue foto</h3>
+  <p>Le foto restano sul tuo computer. L'app non le invia a nessuno: non c'è un server e non serve un account. Le foto originali non si toccano mai.</p>
+  <h3>Licenza</h3>
+  <p>Phoenix NeoCollage si può usare, studiare e modificare liberamente, ma non per guadagnarci: vale la licenza PolyForm Noncommercial 1.0.0. Il nome e il logo restano dell'autore. Chi cambia l'app e la distribuisce deve darle un altro nome e un altro logo.</p>
+  <h3>Caratteri</h3>
+  <p>Marcellus e Jost, con la licenza SIL Open Font License 1.1. I testi delle licenze sono nella cartella <span class="percorso">caratteri/licenze</span>.</p>
+  <form method="dialog"><button class="tasto" id="cmd-chiudi-info">Chiudi</button></form>
+</dialog>
+
+<script>
+@@js@@
+</script>
+</body>
+</html>

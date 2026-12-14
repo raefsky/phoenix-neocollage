@@ -1,0 +1,42 @@
+/* Il cielo dietro a tutto */
+.cielo { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* La soglia: la prima cosa che si vede */
+.soglia {
+  position: relative;
+  min-height: 100%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center;
+  padding: 2rem 1.5rem 6rem;
+}
+.soglia-logo { width: 112px; height: 112px; filter: drop-shadow(0 0 28px rgba(255, 106, 42, .35)); }
+.soglia h1 { font-size: clamp(2.2rem, 6vw, 3.6rem); margin: 1.2rem 0 .3rem; letter-spacing: .02em; }
+.soglia-frase { font-size: 1.3rem; margin: 0 0 1.4rem; color: var(--oro); }
+.soglia-nota { max-width: 30rem; margin: 0; color: var(--cenere); }
+
+.piede { position: fixed; right: 1.25rem; bottom: 1.25rem; }
+.tasto-info, .tasto {
+  background: transparent;
+  border: 1px solid rgba(255, 198, 90, .55);
+  color: var(--oro);
+  border-radius: 999px;
+  padding: .45rem 1.1rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.tasto-info:hover, .tasto:hover { background: rgba(255, 198, 90, .12); }
+
+/* La scheda delle informazioni */
+.scheda {
+  max-width: 34rem; width: calc(100% - 2rem);
+  background: #241c19; color: var(--pergamena);
+  border: 1px solid rgba(255, 198, 90, .35); border-radius: 14px;
+  padding: 1.6rem 1.8rem 1.4rem;
+}
+.scheda::backdrop { background: rgba(10, 7, 6, .7); }
+.scheda h2 { margin: 0; font-size: 1.8rem; }
+.scheda h3 { margin: 1.2rem 0 .2rem; font-size: 1.2rem; color: var(--oro); }
+.scheda p { margin: 0; }
+.scheda-versione { color: var(--cenere); }
+.scheda form { margin-top: 1.4rem; text-align: right; }
+.percorso { font-family: ui-monospace, monospace; font-size: .95em; }

@@ -1,5 +1,7 @@
 # Phoenix NeoCollage
 
+<img src="icone/icona.svg" alt="" width="96">
+
 Un'app che trasforma una raccolta di foto in un collage unico, come un quadro da guardare e un racconto da leggere.
 
 Le foto restano sul computer. L'intelligenza artificiale lavora lì, senza inviare niente. Le foto originali non si toccano mai.

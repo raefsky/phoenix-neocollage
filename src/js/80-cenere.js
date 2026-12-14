@@ -8,6 +8,8 @@ const carbone = document.getElementById('carbone');
 const misuraConto = document.getElementById('misura-conto');
 const misuraSegno = document.getElementById('misura-segno');
 const misuraAvviso = document.getElementById('misura-avviso');
+const occhioStato = document.getElementById('occhio-stato');
+const sguardo = document.getElementById('sguardo');
 
 // Le braci spente restano spente anche tornando al cielo, finché non si apre un'altra cartella
 const cenere = { braci: [], spente: new Set(), cartella: null, cadendo: false };
@@ -49,10 +51,13 @@ function faiCadere() {
   annuncia(`Le foto sono cadute e sono diventate braci: ${n === 1 ? 'una accesa' : `${n} accese`} su ${scelte.length}.${avviso ? ` ${avviso}` : ''}`);
   document.getElementById('titolo-cenere').focus({ preventScroll: true });
   animaCaduta(partenze);
+  avviaOcchio();
 }
 
 function tornaAlCielo() {
   fermaCaduta();
+  fermaOcchio();
+  nascondiSguardo();
   for (const b of cenere.braci) { if (b.accesa) cenere.spente.delete(b.foto.id); else cenere.spente.add(b.foto.id); }
   sezioneCenere.hidden = true;
   volta.hidden = false;
@@ -128,10 +133,17 @@ function disponiBraci() {
     tasto.style.setProperty('--fase', `${((k * 0.53) % 2).toFixed(2)}s`);
     const img = document.createElement('img');
     img.src = f.miniatura; img.alt = ''; img.draggable = false;
-    tasto.append(img);
+    // Che cosa vede l'occhio: una frase per i lettori di schermo, e la parte importante
+    const detto = document.createElement('span');
+    detto.id = `sguardo-${f.id}`; detto.hidden = true;
+    const parte = document.createElement('span');
+    parte.className = 'parte'; parte.setAttribute('aria-hidden', 'true'); parte.hidden = true;
+    tasto.setAttribute('aria-describedby', detto.id);
+    tasto.append(img, parte, detto);
     focolare.append(tasto);
     b.tasto = tasto;
     segnaBrace(b);
+    mostraSguardoBrace(b);
   });
 }
 
@@ -303,3 +315,77 @@ new ResizeObserver(() => {
     }
   }, 120);
 }).observe(focolare);
+
+// ---- L'occhio sulle braci: guarda ogni foto e lo dice a parole
+let giudiziOcchio = new Map();
+function avviaOcchio() {
+  const elenco = cenere.braci.map((b) => b.foto);
+  const fatte = () => cenere.braci.filter((b) => sguardoDi(b.foto) !== undefined || b.sguardoFallito).length;
+  const aggiorna = () => {
+    const n = fatte(), tutte = cenere.braci.length;
+    occhioStato.textContent = (n < tutte ? `L'occhio guarda le braci: ${n} su ${tutte}.` : 'L\'occhio ha guardato tutte le braci. Passa sopra a una brace per sapere che cosa vede.')
+      + (occhio.conModelli ? '' : ' Senza i modelli, che si scaricano la prima volta, l\'occhio vede solo nitidezza e luce.');
+  };
+  occhioStato.textContent = 'L\'occhio si prepara a guardare le braci…';
+  guardaFotoConOcchio(elenco, (foto, r) => {
+    const b = cenere.braci.find((k) => k.foto === foto);
+    if (!b) return;
+    if (!r) b.sguardoFallito = true;
+    b.tasto?.classList.remove('guardata');
+    giudiziOcchio = giudicaInsieme(elenco);
+    for (const k of cenere.braci) mostraSguardoBrace(k);
+    aggiorna();
+    const prossima = cenere.braci.find((k) => sguardoDi(k.foto) === undefined && !k.sguardoFallito);
+    prossima?.tasto?.classList.add('guardata');
+    if (fatte() === cenere.braci.length) annuncia('L\'occhio ha guardato tutte le braci.');
+  }).then((partito) => {
+    if (partito === false && !sezioneCenere.hidden && occhio.giro !== null) occhioStato.textContent = 'Questo browser non permette all\'occhio di guardare le foto.';
+    else if (!sezioneCenere.hidden) {
+      aggiorna();
+      cenere.braci.find((k) => sguardoDi(k.foto) === undefined)?.tasto?.classList.add('guardata');
+    }
+  });
+}
+
+function nomeSenzaEstensione(foto) { return foto.nome.replace(/\.[^.]+$/, ''); }
+
+function mostraSguardoBrace(b) {
+  if (!b.tasto) return;
+  const r = sguardoDi(b.foto);
+  const detto = b.tasto.querySelector(`#sguardo-${b.foto.id}`), parte = b.tasto.querySelector('.parte');
+  if (r === undefined && !b.sguardoFallito) { detto.textContent = 'L\'occhio non l\'ha ancora guardata.'; parte.hidden = true; return; }
+  detto.textContent = descriviSguardo(r, giudiziOcchio.get(b.foto), nomeSenzaEstensione);
+  b.tasto.classList.toggle('mossa', !!giudiziOcchio.get(b.foto)?.mossa);
+  if (r?.parte) {
+    parte.style.left = `${r.parte.x * 100}%`; parte.style.top = `${r.parte.y * 100}%`;
+    parte.style.width = `${r.parte.w * 100}%`; parte.style.height = `${r.parte.h * 100}%`;
+    parte.hidden = false;
+  }
+  if (sguardo.dataset.foto === String(b.foto.id) && !sguardo.hidden) mostraSguardo(b);
+}
+
+// La nuvoletta: compare sotto la brace su cui si passa o che ha il fuoco
+function mostraSguardo(b) {
+  const testo = b.tasto.querySelector(`#sguardo-${b.foto.id}`).textContent;
+  const nome = document.createElement('strong');
+  nome.textContent = nomeSenzaEstensione(b.foto);
+  sguardo.replaceChildren(nome, document.createElement('br'), testo);
+  sguardo.dataset.foto = b.foto.id;
+  sguardo.hidden = false;
+  const r = b.tasto.getBoundingClientRect(), s = sezioneCenere.getBoundingClientRect();
+  const largo = sguardo.offsetWidth, alto = sguardo.offsetHeight;
+  let x = r.left + r.width / 2 - largo / 2, y = r.bottom + 12;
+  if (y + alto > focolare.getBoundingClientRect().bottom) y = r.top - alto - 12;
+  x = Math.max(8, Math.min(s.width - largo - 8, x));
+  sguardo.style.left = `${x}px`; sguardo.style.top = `${Math.max(8, y)}px`;
+}
+function nascondiSguardo() { sguardo.hidden = true; delete sguardo.dataset.foto; }
+
+focolare.addEventListener('pointerover', (e) => { const b = braceDi(e.target); if (b && !cenere.cadendo) mostraSguardo(b); });
+focolare.addEventListener('pointerout', (e) => {
+  const b = braceDi(e.target);
+  if (b && !(e.relatedTarget && b.tasto.contains(e.relatedTarget)) && document.activeElement !== b.tasto) nascondiSguardo();
+});
+focolare.addEventListener('focusin', (e) => { const b = braceDi(e.target); if (b && e.target.matches(':focus-visible')) mostraSguardo(b); });
+focolare.addEventListener('focusout', nascondiSguardo);
+focolare.addEventListener('scroll', nascondiSguardo);

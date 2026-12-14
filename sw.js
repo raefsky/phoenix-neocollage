@@ -1,7 +1,7 @@
-// Phoenix NeoCollage, versione 0.3.0 (7bd62e8cf45c)
+// Phoenix NeoCollage, versione 0.4.0 (c17ce2181675)
 // Tiene una copia dell'app nel browser, così funziona anche senza internet.
 // Le foto non passano mai di qui.
-const CASSETTO = 'phoenix-7bd62e8cf45c';
+const CASSETTO = 'phoenix-c17ce2181675';
 const FILE_APP = [
   "./",
   "index.html",
@@ -15,7 +15,16 @@ const FILE_APP = [
   "caratteri/jost-latin-500-normal.woff2",
   "caratteri/marcellus-latin-400-normal.woff2",
   "caratteri/licenze/jost.txt",
-  "caratteri/licenze/marcellus.txt"
+  "caratteri/licenze/marcellus.txt",
+  "motore/motore.js",
+  "modelli/efficientdet-lite0.bin",
+  "modelli/efficientdet-lite0.json",
+  "modelli/efficientnet-lite0.bin",
+  "modelli/efficientnet-lite0.json",
+  "modelli/yunet-2023mar.bin",
+  "modelli/yunet-2023mar.json",
+  "modelli/licenze/apache-2.0.txt",
+  "modelli/licenze/yunet.txt"
 ];
 
 self.addEventListener('install', (evento) => {

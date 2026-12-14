@@ -29,6 +29,7 @@ Il nome viene dall'araba fenice, che rinasce dalla cenere. Nell'app le foto dive
 - **Colori** (decisione N4, presa il 14 dicembre 2026), con il contrasto sullo sfondo: brace `#1a1412` per lo sfondo; pergamena `#f6e9d8` per le scritte (15,2 a 1); cenere `#bfae99` per le scritte secondarie (8,4 a 1); oro `#ffc65a` per le stelle e i comandi (11,7 a 1); fuoco `#ff6a2a` per la fiamma e gli avvisi (6,4 a 1).
 - **I nomi delle costellazioni** (decisione N5, presa il 14 dicembre 2026): all'inizio l'app li prende dalla data, per esempio «Sabato 12 luglio» o «L'estate del 2026». Dalla tappa 4 unisce la data a ciò che vede nelle foto, per esempio «Il mare d'agosto» o «Le persone care». Il nome si cambia con un clic, e il progetto lo ricorda. L'app non usa mai il luogo di scatto, nemmeno per i nomi.
 - **Logo e icona dell'app** (decisione N6, presa il 14 dicembre 2026, tra tre proposte): la fiamma a tasselli, cioè una fiamma fatta di pezzi di colore diversi, come le foto di un collage; il tassello chiaro al centro è la protagonista. Il file è `icone/icona.svg`; è il logo riservato dalla licenza.
+- **I modelli dell'occhio** (decisione N3, presa il 14 dicembre 2026, dopo la prova sulle foto vere): per i volti YuNet, lo stesso di Menabò; per dire che cosa mostra la foto EfficientNet-Lite0 (modello A, 1000 cose, anche i luoghi); per trovare persone, animali e oggetti con il loro riquadro EfficientDet-Lite0 (modello B, 80 cose). A e B si completano e si usano tutti e due. Nitidezza, luce, parte importante e doppioni si misurano con il codice, senza modelli. Tutti girano nel motore di Phoenix, sul computer; le licenze sono MIT e Apache 2.0.
 - **Dove si pubblica** (decisione N7, presa il 14 dicembre 2026): il repository diventa pubblico e l'app si pubblica gratis su GitHub Pages, come Menabò. Il codice resta protetto dalla licenza, e nei file non ci sono dati personali.
 
 ## 3. Principi
@@ -170,7 +171,7 @@ Il progetto ricorda tutto: quali foto, dove stanno nel collage, le cuciture, le 
 
 Si propongono, non si prendono da soli. Quando una viene presa, passa nella sezione 2 con la data.
 
-- **N3. I modelli di intelligenza artificiale.** Quali usare per i volti, per la parte importante e per la bellezza. Si decide provandone due o tre e misurando peso, velocità e risultati, come in Menabò.
+- **N8. Bellezza, occhi aperti e sorrisi.** Servono altri modelli, o bastano le misure del codice? Si decide più avanti, provando, come per N3.
 
 ## 11. Piano a tappe
 

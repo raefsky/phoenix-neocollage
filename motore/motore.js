@@ -20,7 +20,9 @@ function attiva(d, a) {
 }
 
 function conv(a, p, pesi) {
-  const { k, s, g, co, ci, pt, pl, ho, wo } = p;
+  const { k, s, g, co, ci } = p;
+  const pt = p.pt ?? p.p, pl = p.pl ?? p.p;
+  const ho = p.ho ?? Math.floor((a.h + 2 * p.p - k) / s) + 1, wo = p.wo ?? Math.floor((a.w + 2 * p.p - k) / s) + 1;
   const n = ho * wo, d = new Float32Array(co * n);
   const w = pesi.subarray(p.w[0], p.w[0] + p.w[1]), b = pesi.subarray(p.b[0], p.b[0] + p.b[1]);
   const ai = a.d, hi = a.h, wi = a.w, ni = hi * wi, perGruppo = co / g;
@@ -104,6 +106,21 @@ function vicino(a, p) {
   return { d, c: a.c, h: ho, w: wo };
 }
 
+// Per YuNet: dimezzare con il massimo, raddoppiare ripetendo
+function max2(a) {
+  const ho = a.h >> 1, wo = a.w >> 1, d = new Float32Array(a.c * ho * wo);
+  for (let c = 0; c < a.c; c++) for (let y = 0; y < ho; y++) for (let x = 0; x < wo; x++) {
+    const i = c * a.h * a.w + 2 * y * a.w + 2 * x;
+    d[(c * ho + y) * wo + x] = Math.max(a.d[i], a.d[i + 1], a.d[i + a.w], a.d[i + a.w + 1]);
+  }
+  return { d, c: a.c, h: ho, w: wo };
+}
+function su2(a) {
+  const ho = a.h * 2, wo = a.w * 2, d = new Float32Array(a.c * ho * wo);
+  for (let c = 0; c < a.c; c++) for (let y = 0; y < ho; y++) for (let x = 0; x < wo; x++) d[(c * ho + y) * wo + x] = a.d[(c * a.h + (y >> 1)) * a.w + (x >> 1)];
+  return { d, c: a.c, h: ho, w: wo };
+}
+
 function pieno(a, p, pesi) {
   const w = pesi.subarray(p.w[0], p.w[0] + p.w[1]), b = pesi.subarray(p.b[0], p.b[0] + p.b[1]);
   const d = new Float32Array(p.co);
@@ -123,7 +140,7 @@ function esegui(rete, ingresso, C, H, W) {
   if (!modello.ultimo) {
     const ultimo = new Map();
     modello.passi.forEach((p, i) => { ultimo.set(p.in, i); if (p.in2) ultimo.set(p.in2, i); });
-    for (const nomi of Object.values(modello.teste)) for (const n of nomi) ultimo.set(n, Infinity);
+    for (const nomi of Object.values(modello.teste)) for (const n of [].concat(nomi)) ultimo.set(n, Infinity);
     modello.ultimo = ultimo;
   }
   const t = new Map([[modello.ingresso, { d: ingresso, c: C, h: H, w: W }]]);
@@ -139,13 +156,16 @@ function esegui(rete, ingresso, C, H, W) {
     } else if (p.op === 'max' || p.op === 'media') r = finestra(a, p);
     else if (p.op === 'vicino') r = vicino(a, p);
     else if (p.op === 'pieno') r = pieno(a, p, pesi);
+    else if (p.op === 'relu') { attiva(a.d, 'relu'); r = a; }
+    else if (p.op === 'max2') r = max2(a);
+    else if (p.op === 'su2') r = su2(a);
     else throw new Error('passo sconosciuto ' + p.op);
     t.set(p.out, r);
     if (modello.ultimo.get(p.in) === i) t.delete(p.in);
     if (p.in2 && modello.ultimo.get(p.in2) === i) t.delete(p.in2);
   });
   const uscite = {};
-  for (const [nome, da] of Object.entries(modello.teste)) uscite[nome] = da.map((n) => t.get(n));
+  for (const [nome, da] of Object.entries(modello.teste)) uscite[nome] = Array.isArray(da) ? da.map((n) => t.get(n)) : t.get(da);
   return uscite;
 }
 
@@ -169,7 +189,7 @@ function classifica(rete, px) {
   for (const v of z) if (v > massimo) massimo = v;
   const e = Array.from(z, (v) => Math.exp(v - massimo)), somma = e.reduce((s, v) => s + v, 0);
   return e.map((v, i) => ({ i, p: v / somma })).sort((a, b) => b.p - a.p).slice(0, 5)
-    .map(({ i, p }) => ({ cosa: rete.modello.etichette[i], quanto: +p.toFixed(3) }));
+    .map(({ i, p }) => ({ i, cosa: rete.modello.etichette[i], quanto: +p.toFixed(3) }));
 }
 
 // ---------- Modello B: chi e che cosa c'è, e dove (EfficientDet-Lite0, 80 categorie) ----------
@@ -233,6 +253,185 @@ function rileva(rete, px, soglia = 0.35) {
   });
 }
 
+// ---------- I volti (YuNet, lo stesso modello di Menabò) ----------
+const sigmoide = (v) => 1 / (1 + Math.exp(-v));
+function comune(a, b) {
+  const x = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
+  const y = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  return (x * y) / (a.w * a.h + b.w * b.h - x * y);
+}
+function cercaVolti(rete, bitmap, lato) {
+  const scala = Math.min(1, lato / Math.max(bitmap.width, bitmap.height));
+  const w = Math.max(1, Math.round(bitmap.width * scala)), h = Math.max(1, Math.round(bitmap.height * scala));
+  const W = Math.ceil(w / 32) * 32, H = Math.ceil(h / 32) * 32;
+  const tela = new OffscreenCanvas(W, H);
+  const g = tela.getContext('2d', { willReadFrequently: true });
+  g.drawImage(bitmap, 0, 0, w, h);
+  const px = g.getImageData(0, 0, W, H).data, n = W * H, ingresso = new Float32Array(3 * n);
+  // YuNet vuole i colori nell'ordine blu, verde, rosso, da 0 a 255
+  for (let i = 0; i < n; i++) { ingresso[i] = px[i * 4 + 2]; ingresso[n + i] = px[i * 4 + 1]; ingresso[2 * n + i] = px[i * 4]; }
+  const u = esegui(rete, ingresso, 3, H, W);
+  const trovati = [];
+  for (const passo of [8, 16, 32]) {
+    const colonne = W / passo, righe = H / passo, m = colonne * righe;
+    const cls = u['cls_' + passo].d, obj = u['obj_' + passo].d, bb = u['bbox_' + passo].d, kp = u['kps_' + passo].d;
+    for (let r = 0; r < righe; r++) for (let c = 0; c < colonne; c++) {
+      const i = r * colonne + c;
+      const punti = Math.sqrt(sigmoide(cls[i]) * sigmoide(obj[i]));
+      if (punti < 0.75) continue;
+      const cx = (c + bb[i]) * passo, cy = (r + bb[m + i]) * passo;
+      const fw = Math.exp(bb[2 * m + i]) * passo, fh = Math.exp(bb[3 * m + i]) * passo;
+      // i cinque punti: occhio destro, occhio sinistro, naso, angoli della bocca
+      const segni = [];
+      for (let k = 0; k < 5; k++) segni.push([((c + kp[(2 * k) * m + i]) * passo) / w, ((r + kp[(2 * k + 1) * m + i]) * passo) / h]);
+      trovati.push({ x: (cx - fw / 2) / w, y: (cy - fh / 2) / h, w: fw / w, h: fh / h, punti, segni });
+    }
+  }
+  trovati.sort((a, b) => b.punti - a.punti);
+  const tenuti = [];
+  for (const f of trovati) if (tenuti.every((t) => comune(t, f) < 0.3)) tenuti.push(f);
+  return tenuti.map((f) => {
+    const x = Math.max(0, f.x), y = Math.max(0, f.y);
+    // dove guarda: il naso rispetto al centro degli occhi, in proporzione alla distanza fra gli occhi
+    const [od, os, naso] = f.segni, occhi = Math.hypot(os[0] - od[0], os[1] - od[1]) || 1e-6;
+    const sguardo = (naso[0] - (od[0] + os[0]) / 2) / occhi;
+    return { x: +x.toFixed(4), y: +y.toFixed(4), w: +(Math.min(1, f.x + f.w) - x).toFixed(4), h: +(Math.min(1, f.y + f.h) - y).toFixed(4),
+      punti: +f.punti.toFixed(3), sguardo: +sguardo.toFixed(2) };
+  });
+}
+
+// ---------- Le misure senza modelli ----------
+// Pixel grigi di una foto ridotta: la luce di ogni punto, da 0 a 255
+function grigi(bitmap, lato) {
+  const scala = Math.min(1, lato / Math.max(bitmap.width, bitmap.height));
+  const w = Math.max(8, Math.round(bitmap.width * scala)), h = Math.max(8, Math.round(bitmap.height * scala));
+  const tela = new OffscreenCanvas(w, h);
+  const g = tela.getContext('2d', { willReadFrequently: true });
+  g.drawImage(bitmap, 0, 0, w, h);
+  const px = g.getImageData(0, 0, w, h).data, l = new Float32Array(w * h);
+  for (let i = 0; i < l.length; i++) l[i] = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2];
+  return { l, w, h, px };
+}
+
+// La nitidezza: quanto cambia la luce da un punto ai vicini (laplaciano).
+// Si guarda la zona più nitida, non la media: lo sfondo sfocato di un ritratto va bene.
+function nitidezza({ l, w, h }) {
+  const G = 4, somme = new Float64Array(G * G), quadrati = new Float64Array(G * G), conti = new Float64Array(G * G);
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x;
+    const v = l[i - 1] + l[i + 1] + l[i - w] + l[i + w] - 4 * l[i];
+    const c = Math.min(G - 1, (y * G / h) | 0) * G + Math.min(G - 1, (x * G / w) | 0);
+    somme[c] += v; quadrati[c] += v * v; conti[c]++;
+  }
+  const varianze = [];
+  for (let c = 0; c < G * G; c++) if (conti[c]) { const m = somme[c] / conti[c]; varianze.push(quadrati[c] / conti[c] - m * m); }
+  varianze.sort((a, b) => b - a);
+  // la seconda zona più nitida: una sola macchia di dettaglio non basta
+  return +Math.sqrt(varianze[Math.min(1, varianze.length - 1)] || 0).toFixed(2);
+}
+
+function luce({ l }) {
+  let somma = 0, scure = 0, bruciate = 0;
+  for (const v of l) { somma += v; if (v < 20) scure++; else if (v > 248) bruciate++; }
+  return { media: Math.round(somma / l.length), scure: +(scure / l.length).toFixed(3), bruciate: +(bruciate / l.length).toFixed(3) };
+}
+
+// L'impronta: la foto ridotta a 9×8 punti grigi; ogni bit dice se un punto è più chiaro del vicino.
+// Due foto quasi uguali hanno impronte quasi uguali.
+function impronta(bitmap) {
+  const tela = new OffscreenCanvas(9, 8);
+  const g = tela.getContext('2d', { willReadFrequently: true });
+  g.drawImage(bitmap, 0, 0, 9, 8);
+  const px = g.getImageData(0, 0, 9, 8).data;
+  const v = (x, y) => { const i = (y * 9 + x) * 4; return 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]; };
+  let bit = '';
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) bit += v(x, y) > v(x + 1, y) ? '1' : '0';
+  return bit;
+}
+// I colori della foto ridotta a 8×8: due foto quasi uguali hanno anche gli stessi colori negli stessi posti
+function coloriPiccoli(bitmap) {
+  const tela = new OffscreenCanvas(8, 8);
+  const g = tela.getContext('2d', { willReadFrequently: true });
+  g.drawImage(bitmap, 0, 0, 8, 8);
+  const px = g.getImageData(0, 0, 8, 8).data, c = [];
+  for (let i = 0; i < 64; i++) c.push(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]);
+  return c;
+}
+
+// La parte importante dove non ci sono persone: dettagli e colori che si staccano dalla media
+// (la stessa idea di Menabò); poi il rettangolo più piccolo che ne tiene più della metà.
+function parteImportante({ l, w, h, px }) {
+  const n = w * h;
+  let mr = 0, mg = 0, mb = 0;
+  for (let i = 0; i < n; i++) { mr += px[i * 4]; mg += px[i * 4 + 1]; mb += px[i * 4 + 2]; }
+  mr /= n; mg /= n; mb /= n;
+  const G = 16, gw = w >= h ? G : Math.max(4, Math.round(G * w / h)), gh = h > w ? G : Math.max(4, Math.round(G * h / w));
+  const caselle = new Float64Array(gw * gh);
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x;
+    const dettaglio = (Math.abs(l[i + 1] - l[i - 1]) + Math.abs(l[i + w] - l[i - w])) / 510;
+    const colore = Math.hypot(px[i * 4] - mr, px[i * 4 + 1] - mg, px[i * 4 + 2] - mb) / 441;
+    caselle[Math.min(gh - 1, (y * gh / h) | 0) * gw + Math.min(gw - 1, (x * gw / w) | 0)] += dettaglio + 0.6 * colore * colore;
+  }
+  const somme = new Float64Array((gw + 1) * (gh + 1));
+  for (let y = 0; y < gh; y++) {
+    let riga = 0;
+    for (let x = 0; x < gw; x++) { riga += caselle[y * gw + x]; somme[(y + 1) * (gw + 1) + x + 1] = somme[y * (gw + 1) + x + 1] + riga; }
+  }
+  const somma = (x0, y0, x1, y1) => somme[y1 * (gw + 1) + x1] - somme[y0 * (gw + 1) + x1] - somme[y1 * (gw + 1) + x0] + somme[y0 * (gw + 1) + x0];
+  const tutto = somma(0, 0, gw, gh);
+  if (tutto <= 0) return { x: 0.25, y: 0.25, w: 0.5, h: 0.5 };
+  let meglio = [0, 0, gw, gh], area = Infinity;
+  for (let x0 = 0; x0 < gw; x0++) for (let x1 = x0 + 1; x1 <= gw; x1++) {
+    for (let y0 = 0; y0 < gh; y0++) for (let y1 = y0 + 1; y1 <= gh; y1++) {
+      const a = (x1 - x0) * (y1 - y0);
+      if (a >= area) break;
+      if (somma(x0, y0, x1, y1) >= 0.55 * tutto) { area = a; meglio = [x0, y0, x1, y1]; break; }
+    }
+  }
+  const [x0, y0, x1, y1] = meglio;
+  return { x: x0 / gw, y: y0 / gh, w: (x1 - x0) / gw, h: (y1 - y0) / gh };
+}
+
+// I pixel di una foto stirata in un quadrato, per i modelli A e B
+function quadrato(bitmap, lato) {
+  const tela = new OffscreenCanvas(lato, lato);
+  const g = tela.getContext('2d', { willReadFrequently: true });
+  g.drawImage(bitmap, 0, 0, lato, lato);
+  return g.getImageData(0, 0, lato, lato).data;
+}
+
+// Tutto lo sguardo su una foto
+function guarda(bitmap) {
+  const t0 = Date.now();
+  const r = { w: bitmap.width, h: bitmap.height };
+  if (reti.volti) {
+    r.volti = cercaVolti(reti.volti, bitmap, 640);
+    // un volto che riempie la foto si vede meglio da lontano
+    if (!r.volti.length) r.volti = cercaVolti(reti.volti, bitmap, 256);
+  } else r.volti = [];
+  r.cosa = reti.cosa ? classifica(reti.cosa, quadrato(bitmap, reti.cosa.modello.lato[0])) : [];
+  r.chi = reti.chi ? rileva(reti.chi, quadrato(bitmap, reti.chi.modello.lato[0])) : [];
+  const gr = grigi(bitmap, 512);
+  r.nitidezza = nitidezza(gr);
+  r.luce = luce(gr);
+  r.impronta = impronta(bitmap);
+  r.colori = coloriPiccoli(bitmap);
+  // La parte importante: i volti e le persone o gli animali trovati, se ci sono
+  const vivi = [...r.volti, ...r.chi.filter((c) => c.quanto >= 0.5 && VIVI.has(c.cosa))];
+  if (vivi.length) {
+    const x0 = Math.min(...vivi.map((v) => v.x)), y0 = Math.min(...vivi.map((v) => v.y));
+    const x1 = Math.max(...vivi.map((v) => v.x + v.w)), y1 = Math.max(...vivi.map((v) => v.y + v.h));
+    r.parte = { x: +x0.toFixed(4), y: +y0.toFixed(4), w: +(x1 - x0).toFixed(4), h: +(y1 - y0).toFixed(4), da: 'persone' };
+  } else {
+    const p = parteImportante(grigi(bitmap, 96));
+    r.parte = { x: +p.x.toFixed(4), y: +p.y.toFixed(4), w: +p.w.toFixed(4), h: +p.h.toFixed(4), da: 'dettagli' };
+  }
+  r.ms = Date.now() - t0;
+  return r;
+}
+const VIVI = new Set(['person', 'bird', 'cat', 'dog', 'horse', 'sheep', 'cow', 'elephant', 'bear', 'zebra', 'giraffe']);
+
 // ---------- Il lavoratore ----------
 const reti = {};
 function prepara(nome, modello, dati) {
@@ -243,16 +442,24 @@ if (typeof self !== 'undefined' && typeof self.postMessage === 'function' && typ
   self.onmessage = async (e) => {
     const m = e.data;
     if (m.tipo === 'modello') { prepara(m.nome, m.modello, m.dati); self.postMessage({ tipo: 'pronto', nome: m.nome }); return; }
+    if (m.tipo === 'guarda') {
+      try {
+        const bitmap = await createImageBitmap(m.file);
+        const r = guarda(bitmap);
+        bitmap.close();
+        self.postMessage({ tipo: 'sguardo', id: m.id, r });
+      } catch (err) {
+        self.postMessage({ tipo: 'sguardo', id: m.id, errore: String(err) });
+      }
+      return;
+    }
+    // La pagina di prova dei modelli: un modello alla volta
     const { id, file, compito } = m;
     try {
       const rete = reti[compito];
-      const lato = rete.modello.lato[0];
       const bitmap = await createImageBitmap(file);
-      const tela = new OffscreenCanvas(lato, lato);
-      const g = tela.getContext('2d', { willReadFrequently: true });
-      g.drawImage(bitmap, 0, 0, lato, lato);
+      const px = quadrato(bitmap, rete.modello.lato[0]);
       bitmap.close();
-      const px = g.getImageData(0, 0, lato, lato).data;
       const inizio = performance.now();
       const risultato = compito === 'cosa' ? classifica(rete, px) : rileva(rete, px);
       self.postMessage({ id, compito, risultato, ms: Math.round(performance.now() - inizio) });

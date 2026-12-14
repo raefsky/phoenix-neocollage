@@ -50,8 +50,15 @@ Le prove automatiche si chiamano `strumenti/prova-*.mjs` e girano in Chromium co
 node strumenti/prova-fondamenta.mjs
 node strumenti/prova-cielo.mjs
 node strumenti/prova-cenere.mjs
+node strumenti/prova-occhio.mjs
 ```
 
 Le foto di prova sono disegnate dal codice in `strumenti/foto-prova.mjs`: quindici foto in tre giornate, di forme diverse, con la data di scatto scritta dentro come fa una fotocamera, più due foto quasi uguali e una mossa. `scriviFoto` scrive un elenco qualsiasi, anche foto senza data o in PNG. Mai foto vere di persone.
+
+## L'occhio
+
+I modelli di intelligenza artificiale girano nel motore scritto in `motore/motore.js`, senza librerie, in un lavoratore a parte. Stanno in `modelli/`: da dove vengono, la licenza e come rifarli dal file originale sono in `modelli/LEGGIMI.md`. Il motore è stato confrontato con l'interprete ufficiale di TensorFlow Lite: con i pesi a 32 bit la differenza più grande è 3 su 10 milioni, con i pesi a 16 bit resta sotto 2 su mille.
+
+La pagina `prototipi/occhio.html` mette a confronto i due modelli sulle foto di una cartella. `prova-occhio.mjs` la prova con le foto disegnate: i modelli, fatti per le foto vere, lì non riconoscono quasi niente, quindi la prova controlla che rispondano e che niente esca dal computer, non che cosa rispondono.
 
 Serve solo Node per montare. Per icone e prove servono Playwright e Chromium.

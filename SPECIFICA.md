@@ -1,0 +1,192 @@
+# Phoenix NeoCollage: specifica
+
+Versione di lavoro, dicembre 2026. Questo documento descrive cosa sarà Phoenix NeoCollage prima di scriverne il codice. Cambia solo con decisioni prese insieme.
+
+## 1. Cos'è
+
+Phoenix NeoCollage non dispone foto: compone una scena. Prende una raccolta di foto e la trasforma in un'immagine sola, che si guarda come un quadro e si legge come un racconto.
+
+Le foto non si deformano e i soggetti importanti non si tagliano. Le foto più belle e più importanti occupano più spazio. Non c'è una griglia: le foto si incontrano in cuciture morbide, come in un collage fatto a mano da un direttore artistico.
+
+Il nome viene dall'araba fenice, che rinasce dalla cenere. Nell'app le foto diventano stelle, poi braci, e dalla fiamma nasce il collage.
+
+**Da dove viene.** Lo spirito è quello dei collage automatici di vent'anni fa, che sceglievano le foto migliori, ne trovavano le parti importanti e le fondevano in un'immagine sola. Phoenix NeoCollage non ne è un clone: il metodo si scrive da zero, partendo dalle idee pubblicate dai ricercatori, e non se ne copiano aspetto, testi, codice o nome. Riprende anche le idee del collage di Menabò, un'app sorella, senza esserne una copia.
+
+## 2. Scelte fatte
+
+- **Nome** (scelto il 14 dicembre 2026): Phoenix NeoCollage.
+- **Dove gira** (deciso il 14 dicembre 2026): prima un'app web, installabile, che funziona anche senza internet. Poi un'app per Mac e una per Linux (Debian).
+- **Tutto sul computer** (deciso il 14 dicembre 2026): l'intelligenza artificiale lavora sul computer. Le foto non lasciano mai il computer: nessun server, nessun account, nessun invio di dati.
+- **Le foto originali non si toccano mai.** Ogni collage è un file nuovo e non sovrascrive nulla.
+- **Quante foto** (deciso il 14 dicembre 2026): al massimo 30 in un collage, nella prima versione. L'app suggerisce il numero: da 5 a 15 foto il collage è «equilibrato», pulito e facile da leggere; da 16 a 30 è «ricco», con un racconto più ampio. Oltre 30 la cenere non accetta altre braci e dice con calma perché.
+- **Tre stili di fusione, tutti nella prima versione** (deciso il 14 dicembre 2026): morbido, carta, istantanee sparse (vedi 4.5).
+- **La bottega dopo** (deciso il 14 dicembre 2026): i ritocchi a mano arrivano dopo la prima versione.
+- **Il file del progetto** (deciso il 14 dicembre 2026): si chiama «Phoenix».
+- **Aspetto** (prototipo approvato il 14 dicembre 2026): il cielo di costellazioni, la cenere con le braci e la fiamma con la fenice, su fondo scuro, con oro e brace. I caratteri del prototipo sono Marcellus per i titoli e Jost per le frasi.
+
+## 3. Principi
+
+Ogni scelta futura si misura su questi principi.
+
+1. **Integrità.** Una foto si ingrandisce, si rimpicciolisce, si ritaglia e si sposta. Non si stira mai: tiene sempre le sue proporzioni. Un soggetto importante non si taglia mai.
+2. **Gerarchia.** Una foto fa da protagonista, poche fanno da comprimari, le altre fanno da coro. La protagonista occupa più spazio, ma non schiaccia le altre.
+3. **Composizione organica.** Niente righe e colonne. Le foto si incontrano dove si somigliano, e le cuciture passano lontano dai soggetti.
+4. **Le foto restano tue.** Tutto avviene sul computer. Gli originali non si toccano.
+5. **Ogni collage è unico.** Ogni volta il collage nasce diverso, ma il progetto lo ricorda, quindi si può sempre ritrovare uguale.
+6. **Bello da fare, non solo da vedere.** Il percorso dal cielo alla fiamma deve dare piacere, restando calmo e chiaro.
+7. **Si capisce il perché.** L'app dice in parole semplici perché ha scelto una foto, per esempio «nitida, tre sorrisi».
+8. **Per tutti.** Tutto si fa anche con la sola tastiera, e chi la usa vede sempre dove si trova. Chi usa un lettore di schermo sente che cosa succede. Le scritte hanno un contrasto di almeno 4,5 a 1. Chi chiede al sistema meno movimento non vede animazioni, e gli effetti si possono spegnere.
+
+## 4. Il percorso
+
+### 4.1 Il cielo
+
+Apri una cartella. Le foto diventano stelle e si raccolgono in costellazioni di ricordi, per giornata e per somiglianza, ciascuna con un nome proposto, come «L'estate al mare». Passando su una stella si vede la sua foto. Si prende una costellazione, se ne uniscono due, oppure si scelgono le stelle una per una.
+
+### 4.2 La cenere
+
+Le foto scelte cadono e diventano braci. L'app le guarda una per una e accende le migliori; le altre restano grigie. La grandezza della brace mostra la gerarchia: la più grande e luminosa è la protagonista, le medie sono i comprimari, le piccole il coro.
+
+- Passando sopra a una brace grigia la si riaccende; un clic su una brace accesa la spegne.
+- Un doppio clic su una brace accesa, «soffiare forte», la fa diventare protagonista.
+- In basso, il conto delle braci accese e il suggerimento: «equilibrato» fino a 15, «ricco» da 16 a 30.
+
+### 4.3 La fiamma
+
+Le braci girano in un vortice, la fenice sale e il collage nasce dal basso, dietro un fronte di fuoco. Mentre si compone, a matita, si vedono le cuciture. Alla fine, «Un'altra fiamma» propone un altro collage con le stesse foto; «Torna alla cenere» permette di cambiare la scelta.
+
+### 4.4 Il timbro
+
+Si salva il progetto e si esporta il collage (vedi sezione 6).
+
+### 4.5 Gli stili di fusione
+
+- **Morbido:** le foto si sciolgono una nell'altra, con cuciture invisibili.
+- **Carta:** bordi netti e una leggera ombra, come foto appoggiate sul tavolo.
+- **Istantanee sparse:** cornici bianche e foto un po' ruotate, come istantanee sparse su un fondo.
+
+### 4.6 Le modalità
+
+- **Automatica:** un clic, e l'app fa tutto.
+- **Guidata:** si sceglie la protagonista, lo stile e l'atmosfera, e l'app compone.
+- **Serie** (dopo la prima versione): da una raccolta grande nasce un collage per ogni costellazione, tutti con lo stesso stile, come le pagine di un album.
+- **Artigiana** (con la bottega, dopo la prima versione): la bottega aperta da subito, per chi vuole il controllo.
+
+## 5. Come compone
+
+### 5.1 Capire ogni foto
+
+Per ogni foto, l'intelligenza artificiale locale cerca:
+- **chi o cosa c'è:** volti, persone, animali, oggetti in primo piano;
+- **la parte importante:** dove cade lo sguardo, anche senza persone. È la zona da non tagliare mai;
+- **la qualità:** nitidezza, luce, occhi aperti, sorrisi;
+- **la bellezza:** composizione, colori, profondità;
+- **il momento:** data e ora, per tenere vicine le foto della stessa giornata;
+- **i doppioni:** tra foto quasi uguali tiene la migliore.
+
+### 5.2 La gerarchia
+
+Ogni foto riceve un punteggio di importanza. La protagonista è una sola e occupa circa un quarto o un terzo del foglio, spesso su un punto forte come nella regola dei terzi. I comprimari sono due o tre, di media grandezza. Il coro sono le altre, più piccole, che danno ritmo e contesto.
+
+### 5.3 Il racconto
+
+- **Gli sguardi:** una persona che guarda a destra va a sinistra, così guarda dentro la scena.
+- **Gli orizzonti:** il mare di due foto vicine si allinea.
+- **I colori:** le foto con toni simili stanno vicine, e le cuciture spariscono.
+- **Il tempo:** le foto dello stesso momento formano piccole isole.
+- **L'equilibrio:** il peso visivo, cioè luce, contrasto e volti, si distribuisce in modo vivo ma bilanciato.
+- **Il respiro:** zone calme, come cielo, acqua o prato, separano le foto più ricche.
+
+### 5.4 La fusione
+
+Nello stile morbido le cuciture passano dove le foto si somigliano, sempre fuori dalle parti importanti. Le sfumature fondono i colori in una fascia larga e i dettagli in una fascia stretta, così non restano gradini né doppie immagini. Si può scegliere un leggero accordo dei colori tra le foto.
+
+### 5.5 Le garanzie
+
+- Una foto si ridimensiona sempre nello stesso modo in larghezza e in altezza: mai deformata.
+- Un soggetto importante non viene mai tagliato da un bordo o da una cucitura.
+- Se una foto è troppo piccola per la stampa scelta, l'app lo dice e propone una misura adatta.
+
+## 6. Opzioni, progetto ed esportazione
+
+### 6.1 Le opzioni
+
+- **Formato:** 1:1, 4:5, 3:2, 4:3, 16:9, A4 e A3 in verticale e in orizzontale, e una misura libera. Le misure di stampa sono in centimetri, con i punti per pollice.
+- **Quante foto:** automatico, oppure un numero scelto, fino a 30.
+- **Stile di fusione:** morbido, carta, istantanee sparse.
+- **Atmosfera:** colori naturali, caldi, freddi, oppure un bianco e nero comune a tutte le foto.
+- **Sfondo** (per carta e istantanee): preso dalle foto stesse, un colore, o una carta.
+- **Ordine:** libero, oppure seguendo il tempo da sinistra a destra.
+- **Stampa:** margine bianco, abbondanza per il taglio, segni di taglio nel PDF.
+
+### 6.2 Il progetto «Phoenix»
+
+Il progetto ricorda tutto: quali foto, dove stanno nel collage, le cuciture, le scelte fatte e il seme che rende il collage unico. Riaprendolo si ritrova lo stesso collage. Non copia le foto: sa dove sono. Una versione «portatile», per spostarlo su un altro computer, può includere delle copie delle foto.
+
+### 6.3 L'esportazione
+
+- JPEG, PNG e PDF escono dalla stessa composizione, anche tutti insieme, senza rigenerare niente.
+- Il PDF ha la misura vera del foglio, A4 o A3, pronto per la tipografia.
+- I file esportati non portano con sé il luogo delle foto né i dati della fotocamera.
+- Un file esportato non sovrascrive mai un altro file: se il nome c'è già, si aggiunge un numero.
+
+## 7. Tecnologia
+
+- **App web installabile**, in HTML, CSS e JavaScript, senza librerie esterne pesanti. Si costruisce con un piccolo programma che riunisce i pezzi in un file solo.
+- **Le cartelle** si aprono dal browser. Chrome ed Edge sono i principali, perché permettono di aprire cartelle intere e di salvare. Gli altri browser funzionano in modo ridotto.
+- **Il calcolo pesante** gira in secondo piano, così la pagina resta fluida.
+- **L'intelligenza artificiale** usa piccoli modelli liberi, con licenza compatibile, che stanno dentro l'app: si scaricano dallo stesso indirizzo dell'app, mai da altri siti, e poi funzionano senza internet. I loro nomi e le loro licenze stanno nella scheda «Informazioni».
+- **Le prove** sono automatiche e usano solo immagini generate dal codice.
+- **Le app per Mac e Linux** vengono dopo la versione web e ne riusano il codice.
+
+## 8. Cosa resta fuori dalla prima versione
+
+- La bottega: spostare e ingrandire a mano, il fermaglio, togli e rimetti, ridisegnare la parte importante.
+- Le modalità serie e artigiana.
+- Più di 30 foto e la selezione intelligente da centinaia di foto.
+- Le app per Mac e Linux.
+- Video, animazioni da condividere, assistente a parole.
+
+## 9. Evoluzioni future
+
+- **La bottega:** spostare e ingrandire una foto con il mouse, mentre le altre si riadattano; il fermaglio, che blocca una foto mentre «Un'altra fiamma» rifà il resto; togliere e rimettere; ridisegnare la parte importante con un cerchio.
+- **Selezione intelligente:** si caricano decine o centinaia di foto, e l'app sceglie le più significative.
+- **Album:** più pagine coerenti, con un ritmo da sfogliare.
+- **Collage animato:** un breve video in cui la scena si compone.
+- **Collage da video:** l'app sceglie i fotogrammi migliori di un filmato.
+- **Strati:** una persona separata dal suo sfondo, davanti al paesaggio di un'altra foto.
+- **Assistente a parole:** «più allegro», «la nonna al centro», con un modello che lavora sul computer.
+- **Stili ispirati a correnti fotografiche**, mai a un autore vivente.
+- **Una descrizione a parole del collage**, per chi non vede.
+
+## 10. Decisioni aperte
+
+Si propongono, non si prendono da soli. Quando una viene presa, passa nella sezione 2 con la data.
+
+- **N1. La licenza.** Quale licenza dare al codice, e se riservare il nome e il logo come in Menabò.
+- **N2. L'estensione del file «Phoenix».** Per esempio `Phoenix.phoenix`, oppure una cartella «Phoenix» con dentro il progetto.
+- **N3. I modelli di intelligenza artificiale.** Quali usare per i volti, per la parte importante e per la bellezza. Si decide provandone due o tre e misurando peso, velocità e risultati, come in Menabò.
+- **N4. I caratteri e i colori.** Se tenere Marcellus e Jost del prototipo, con una licenza libera, e quali colori esatti.
+- **N5. Il nome delle costellazioni.** Come l'app propone i nomi, per esempio dalla data, dalla stagione o da ciò che vede nelle foto.
+- **N6. Il logo e l'icona dell'app.**
+- **N7. Dove si pubblica la versione web.** Per esempio su GitHub Pages, che chiede un repository pubblico o un piano a pagamento.
+
+## 11. Piano a tappe
+
+Ogni tappa finisce con una prova e si ferma per il via libera.
+
+1. **Fondamenta.** La pagina vuota installabile, il programma che la costruisce, le prove automatiche, le foto di prova generate dal codice.
+2. **Il cielo.** Aprire una cartella, leggere le foto, fare le miniature, raccogliere le costellazioni per giornata e per colore.
+3. **La cenere.** Scegliere le foto, braci accese e spente, il limite di 30 e il suggerimento «equilibrato» o «ricco».
+4. **L'occhio.** L'analisi sul computer: volti, nitidezza, luce, parte importante, doppioni.
+5. **La gerarchia.** Il punteggio, la protagonista, i comprimari e il coro; «soffiare forte»; il perché di ogni scelta.
+6. **La disposizione.** Le foto sul foglio senza griglia, con le proporzioni giuste e le regole del racconto.
+7. **Lo stile morbido.** Le cuciture e le sfumature.
+8. **Gli stili carta e istantanee sparse.**
+9. **La fiamma.** Il vortice, la fenice, il collage che nasce sotto gli occhi; il movimento ridotto.
+10. **Formati e opzioni.** Tutte le misure, l'atmosfera, lo sfondo, l'ordine.
+11. **Il progetto «Phoenix».** Salvare, riaprire e ritrovare lo stesso collage.
+12. **L'esportazione.** JPEG, PNG e PDF dalla stessa composizione, a piena misura.
+13. **Rifinitura.** Accessibilità, prove complete, scheda «Informazioni»: la prima versione.
+
+Dopo la prima versione: la bottega, poi le app per Mac e Linux, poi la selezione intelligente.

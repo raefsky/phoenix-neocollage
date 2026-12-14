@@ -1,0 +1,305 @@
+// La cenere: le foto scelte nel cielo cadono e diventano braci.
+// Le braci accese entreranno nel collage, al massimo 30. Un clic spegne una brace;
+// passando sopra a una brace spenta la si riaccende. Tutto si fa anche con la tastiera.
+const MASSIMO_BRACI = 30;
+const sezioneCenere = document.getElementById('cenere');
+const focolare = document.getElementById('focolare');
+const carbone = document.getElementById('carbone');
+const misuraConto = document.getElementById('misura-conto');
+const misuraSegno = document.getElementById('misura-segno');
+const misuraAvviso = document.getElementById('misura-avviso');
+
+// Le braci spente restano spente anche tornando al cielo, finché non si apre un'altra cartella
+const cenere = { braci: [], spente: new Set(), cartella: null, cadendo: false };
+
+function braciAccese() { return cenere.braci.filter((b) => b.accesa).length; }
+
+// ---- Dal cielo alla cenere
+function faiCadere() {
+  fermaCaduta();
+  if (cenere.cartella !== cielo.nomeCartella + cielo.foto.length) { cenere.spente = new Set(); cenere.cartella = cielo.nomeCartella + cielo.foto.length; }
+  const scelte = cielo.foto.filter((f) => cielo.scelte.has(f.id)).sort((a, b) => a.data - b.data);
+  // Da dove cadono: la posizione di ogni stella sullo schermo
+  const partenze = new Map();
+  for (const s of firmamento.querySelectorAll('.stella')) {
+    const r = s.getBoundingClientRect();
+    partenze.set(Number(s.dataset.foto), { x: r.left + r.width / 2, y: r.top + r.height / 2 });
+  }
+  // Più di 30: restano accese 30 foto sparse nel tempo, le altre si spengono
+  let accese = scelte.filter((f) => !cenere.spente.has(f.id));
+  let avviso = '';
+  if (accese.length > MASSIMO_BRACI) {
+    const tenute = new Set();
+    for (let i = 0; i < MASSIMO_BRACI; i++) tenute.add(accese[Math.round(i * (accese.length - 1) / (MASSIMO_BRACI - 1))].id);
+    accese = accese.filter((f) => tenute.has(f.id));
+    avviso = `Hai scelto ${scelte.length} foto, ma un collage ne tiene al massimo ${MASSIMO_BRACI}. Ne ho accese ${MASSIMO_BRACI}, prese lungo tutto il tempo: le altre aspettano spente.`;
+  }
+  const idAccese = new Set(accese.map((f) => f.id));
+  cenere.braci = scelte.map((f) => ({ foto: f, accesa: idAccese.has(f.id) }));
+
+  volta.hidden = true;
+  sezioneCenere.hidden = false;
+  nascondiAnteprima();
+  // prima i testi in basso, che cambiano lo spazio rimasto alle braci
+  misuraAvviso.textContent = avviso;
+  aggiornaMisura(false);
+  disegnaCarbone();
+  disponiBraci();
+  const n = braciAccese();
+  annuncia(`Le foto sono cadute e sono diventate braci: ${n === 1 ? 'una accesa' : `${n} accese`} su ${scelte.length}.${avviso ? ` ${avviso}` : ''}`);
+  document.getElementById('titolo-cenere').focus({ preventScroll: true });
+  animaCaduta(partenze);
+}
+
+function tornaAlCielo() {
+  fermaCaduta();
+  for (const b of cenere.braci) { if (b.accesa) cenere.spente.delete(b.foto.id); else cenere.spente.add(b.foto.id); }
+  sezioneCenere.hidden = true;
+  volta.hidden = false;
+  disponiFirmamento();
+  aggiornaScelta(false);
+  document.getElementById('cmd-cadere').focus();
+}
+
+// ---- Il carbone: un fondo scuro con crepe di brace sotto la cenere
+function disegnaCarbone() {
+  const dpr = window.devicePixelRatio || 1;
+  const w = window.innerWidth, h = window.innerHeight;
+  carbone.width = Math.round(w * dpr); carbone.height = Math.round(h * dpr);
+  const g = carbone.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  let seme = 5;
+  const caso = () => { seme = (seme * 16807) % 2147483647; return seme / 2147483647; };
+  const fondo = g.createRadialGradient(w / 2, h * 0.62, 0, w / 2, h * 0.62, Math.max(w, h) * 0.75);
+  fondo.addColorStop(0, '#2a1a14'); fondo.addColorStop(0.6, '#150f0d'); fondo.addColorStop(1, '#0a0807');
+  g.fillStyle = fondo; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < (w * h) / 90; i++) {
+    g.fillStyle = `rgba(${120 + caso() * 60}, ${90 + caso() * 40}, ${80 + caso() * 30}, ${caso() * 0.07})`;
+    g.fillRect(caso() * w, caso() * h, 1 + caso() * 2, 1 + caso() * 2);
+  }
+  g.lineCap = 'round';
+  for (let i = 0; i < 26; i++) {
+    let x = caso() * w, y = h * 0.3 + caso() * h * 0.7;
+    g.strokeStyle = `rgba(255, ${80 + caso() * 60}, 30, ${0.05 + caso() * 0.1})`;
+    g.lineWidth = 1 + caso() * 2;
+    g.beginPath(); g.moveTo(x, y);
+    for (let k = 0; k < 6; k++) { x += (caso() - 0.5) * 60; y += (caso() - 0.5) * 30; g.lineTo(x, y); }
+    g.stroke();
+  }
+}
+
+// ---- Disporre le braci: righe morbide, un poco storte, come pezzi di carbone
+function disponiBraci() {
+  focolare.replaceChildren();
+  const W = focolare.clientWidth, H = focolare.clientHeight;
+  misuraFocolare = `${W}x${H}`;
+  const n = cenere.braci.length;
+  // si cerca il numero di colonne che dà le braci più grandi
+  let colonne = 1, lato = 0;
+  for (let c = 1; c <= n; c++) {
+    const righe = Math.ceil(n / c);
+    const l = Math.min((W - 40) / c, (H - 30) / righe / 0.8, 230);
+    if (l > lato) { lato = l; colonne = c; }
+  }
+  const righe = Math.ceil(n / colonne);
+  const cella = lato;
+  const altezzaCella = cella * 0.8;
+  const y0 = Math.max(10, (H - righe * altezzaCella) / 2);
+  cenere.colonne = colonne;
+  cenere.braci.forEach((b, k) => {
+    const riga = Math.floor(k / colonne), col = k % colonne;
+    const inRiga = riga === righe - 1 ? n - riga * colonne : colonne;
+    const x0 = (W - inRiga * cella) / 2;
+    const f = b.foto;
+    const massimo = cella * 0.74, massimoAlto = altezzaCella * 0.78;
+    const s = Math.min(massimo / f.w, massimoAlto / f.h);
+    const w = Math.round(f.w * s), h = Math.round(f.h * s);
+    const cx = x0 + col * cella + cella / 2 + Math.sin(k * 7.1) * cella * 0.04;
+    const cy = y0 + riga * altezzaCella + altezzaCella / 2 + Math.cos(k * 5.3) * altezzaCella * 0.05;
+    const tasto = document.createElement('button');
+    tasto.type = 'button';
+    tasto.className = 'brace';
+    tasto.dataset.foto = f.id;
+    tasto.tabIndex = k === 0 ? 0 : -1;
+    tasto.setAttribute('aria-label', f.nome);
+    tasto.style.left = `${cx - w / 2}px`; tasto.style.top = `${cy - h / 2}px`;
+    tasto.style.width = `${w}px`; tasto.style.height = `${h}px`;
+    tasto.style.setProperty('--storto', `${(Math.sin(k * 3.3) * 2.6).toFixed(2)}deg`);
+    tasto.style.setProperty('--fase', `${((k * 0.53) % 2).toFixed(2)}s`);
+    const img = document.createElement('img');
+    img.src = f.miniatura; img.alt = ''; img.draggable = false;
+    tasto.append(img);
+    focolare.append(tasto);
+    b.tasto = tasto;
+    segnaBrace(b);
+  });
+}
+
+function segnaBrace(b) {
+  b.tasto.setAttribute('aria-pressed', b.accesa ? 'true' : 'false');
+  b.tasto.classList.toggle('spenta', !b.accesa);
+}
+
+// ---- La caduta: ogni stella scende al suo posto e si accende
+function animaCaduta(partenze) {
+  if (menoMovimento.matches) return;
+  cenere.cadendo = true;
+  cenere.animazioni = [];
+  carbone.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: 'ease-out' });
+  const durata = 1100;
+  cenere.braci.forEach((b, k) => {
+    const da = partenze.get(b.foto.id);
+    const r = b.tasto.getBoundingClientRect();
+    const storto = b.tasto.style.getPropertyValue('--storto');
+    const dx = da ? da.x - (r.left + r.width / 2) : 0, dy = da ? da.y - (r.top + r.height / 2) : -window.innerHeight * 0.6;
+    cenere.animazioni.push(b.tasto.animate([
+      { transform: `translate(${dx}px, ${dy}px) scale(0.04)`, opacity: 0.9, filter: 'brightness(3)' },
+      { transform: `translate(${dx * 0.3}px, ${dy * 0.3}px) scale(0.5) rotate(${storto})`, opacity: 1, offset: 0.6 },
+      { transform: `translate(0, 0) scale(1) rotate(${storto})`, opacity: 1, filter: 'brightness(1)' },
+    ], { duration: durata, delay: k * Math.min(40, 600 / cenere.braci.length), easing: 'cubic-bezier(.5, 0, .3, 1)', fill: 'backwards' }));
+  });
+  const giro = cenere.animazioni;
+  Promise.all(giro.map((a) => a.finished)).then(() => {
+    if (cenere.animazioni !== giro) return;
+    cenere.cadendo = false;
+    for (const b of cenere.braci) if (b.accesa) scintille(b.tasto, 6);
+  }, () => {});
+}
+
+function fermaCaduta() {
+  for (const a of cenere.animazioni || []) a.cancel();
+  cenere.animazioni = [];
+  cenere.cadendo = false;
+}
+
+// ---- Scintille quando una brace si accende, cenere quando si spegne
+function scintille(tasto, quante, grigie = false) {
+  if (menoMovimento.matches) return;
+  const r = tasto.getBoundingClientRect(), f = focolare.getBoundingClientRect();
+  for (let i = 0; i < quante; i++) {
+    const p = document.createElement('span');
+    p.className = grigie ? 'scaglia' : 'scintilla';
+    p.setAttribute('aria-hidden', 'true');
+    const x = r.left - f.left + focolare.scrollLeft + Math.random() * r.width;
+    const y = r.top - f.top + focolare.scrollTop + (grigie ? r.height * (0.4 + Math.random() * 0.6) : Math.random() * r.height * 0.4);
+    p.style.left = `${x}px`; p.style.top = `${y}px`;
+    focolare.append(p);
+    const dx = (Math.random() - 0.5) * 50, dy = grigie ? 30 + Math.random() * 40 : -(40 + Math.random() * 70);
+    p.animate([{ transform: 'translate(0, 0)', opacity: 1 }, { transform: `translate(${dx}px, ${dy}px)`, opacity: 0 }],
+      { duration: 700 + Math.random() * 700, easing: 'ease-out' }).finished.then(() => p.remove(), () => p.remove());
+  }
+}
+
+// ---- Accendere e spegnere
+function braceDi(elemento) {
+  const t = elemento.closest('.brace');
+  return t ? cenere.braci.find((b) => b.tasto === t) : null;
+}
+
+function accendi(b) {
+  if (b.accesa) return true;
+  if (braciAccese() >= MASSIMO_BRACI) {
+    misuraAvviso.textContent = `Ci sono già ${MASSIMO_BRACI} braci accese: è il massimo per un collage. Spegnine una, poi riaccendi questa.`;
+    b.tasto.classList.add('rifiuta');
+    setTimeout(() => b.tasto.classList.remove('rifiuta'), 500);
+    return false;
+  }
+  b.accesa = true;
+  segnaBrace(b);
+  scintille(b.tasto, 10);
+  misuraAvviso.textContent = '';
+  aggiornaMisura();
+  return true;
+}
+
+function spegni(b) {
+  if (!b.accesa) return;
+  b.accesa = false;
+  segnaBrace(b);
+  scintille(b.tasto, 8, true);
+  misuraAvviso.textContent = '';
+  aggiornaMisura();
+}
+
+focolare.addEventListener('click', (e) => {
+  const b = braceDi(e.target);
+  if (!b) return;
+  if (b.accesa) {
+    spegni(b);
+    // finché il mouse resta sopra, la brace appena spenta non si riaccende da sola
+    b.appenaSpenta = e.detail > 0;
+  } else {
+    accendi(b);
+  }
+});
+
+// Passando sopra a una brace spenta la si riaccende, dopo un attimo: un passaggio veloce non basta
+let attesaSoffio = 0;
+focolare.addEventListener('pointerover', (e) => {
+  const b = braceDi(e.target);
+  if (!b || b.accesa || b.appenaSpenta || cenere.cadendo || e.pointerType === 'touch') return;
+  clearTimeout(attesaSoffio);
+  b.tasto.classList.add('soffio');
+  attesaSoffio = setTimeout(() => { b.tasto.classList.remove('soffio'); accendi(b); }, 350);
+});
+focolare.addEventListener('pointerout', (e) => {
+  const b = braceDi(e.target);
+  if (!b || (e.relatedTarget && b.tasto.contains(e.relatedTarget))) return;
+  clearTimeout(attesaSoffio);
+  b.tasto.classList.remove('soffio');
+  b.appenaSpenta = false;
+});
+
+// Con la tastiera: le frecce si muovono tra le braci, Invio o Spazio accendono e spengono
+focolare.addEventListener('keydown', (e) => {
+  const b = braceDi(e.target);
+  if (!b) return;
+  const i = cenere.braci.indexOf(b), n = cenere.braci.length, c = cenere.colonne || 1;
+  const passo = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: c, ArrowUp: -c }[e.key];
+  let j = null;
+  if (passo) j = Math.max(0, Math.min(n - 1, i + passo));
+  else if (e.key === 'Home') j = 0;
+  else if (e.key === 'End') j = n - 1;
+  if (j === null) return;
+  e.preventDefault();
+  b.tasto.tabIndex = -1;
+  cenere.braci[j].tasto.tabIndex = 0;
+  cenere.braci[j].tasto.focus();
+});
+
+// ---- La misura: quante braci accese, e che collage ne nasce
+function aggiornaMisura(annunciare = true) {
+  const n = braciAccese(), tutte = cenere.braci.length;
+  let giudizio;
+  if (n < 2) giudizio = 'Per un collage servono almeno due braci accese.';
+  else if (n < 5) giudizio = 'Poche foto: il collage sarà semplice.';
+  else if (n <= 15) giudizio = 'Equilibrato: un collage pulito e facile da leggere.';
+  else giudizio = 'Ricco: un collage con più cose da raccontare.';
+  const conto = `${n === 1 ? 'Una brace accesa' : `${n} braci accese`} su ${tutte}. ${giudizio}`;
+  misuraConto.textContent = conto;
+  misuraSegno.style.left = `${(Math.min(n, MASSIMO_BRACI) / MASSIMO_BRACI) * 100}%`;
+  if (annunciare) annuncia(conto);
+}
+
+document.getElementById('cmd-cadere').addEventListener('click', faiCadere);
+document.getElementById('cmd-torna-cielo').addEventListener('click', tornaAlCielo);
+// Se lo spazio per le braci cambia (la finestra, un avviso in basso), si ridispongono
+let misuraFocolare = '';
+let attesaBraci = 0;
+new ResizeObserver(() => {
+  if (sezioneCenere.hidden || cenere.cadendo) return;
+  const ora = `${focolare.clientWidth}x${focolare.clientHeight}`;
+  if (ora === misuraFocolare) return;
+  clearTimeout(attesaBraci);
+  attesaBraci = setTimeout(() => {
+    misuraFocolare = `${focolare.clientWidth}x${focolare.clientHeight}`;
+    const fuoco = document.activeElement?.closest?.('.brace')?.dataset.foto;
+    disegnaCarbone();
+    disponiBraci();
+    if (fuoco) {
+      const b = cenere.braci.find((k) => String(k.foto.id) === fuoco);
+      for (const k of cenere.braci) k.tasto.tabIndex = k === b ? 0 : -1;
+      b?.tasto.focus();
+    }
+  }, 120);
+}).observe(focolare);

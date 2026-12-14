@@ -256,8 +256,11 @@ function aggiornaScelta(annunciare = true) {
     g.classList.toggle('in-parte', prese > 0 && prese < c.foto.length);
   }
   const n = cielo.scelte.size;
-  sceltaTesto.textContent = n ? `Hai scelto ${foto1(n, 'una foto', '# foto')}.` : 'Scegli una costellazione, oppure le stelle una per una.';
+  sceltaTesto.textContent = n === 0 ? 'Scegli una costellazione, oppure le stelle una per una.'
+    : n === 1 ? 'Hai scelto una foto. Per un collage ne servono almeno due.'
+    : `Hai scelto ${n} foto.`;
   togliScelta.hidden = n === 0;
+  document.getElementById('cmd-cadere').hidden = n < 2;
   if (annunciare) annuncia(sceltaTesto.textContent);
 }
 

@@ -22,6 +22,7 @@ Il nome viene dall'araba fenice, che rinasce dalla cenere. Nell'app le foto dive
 - **Tre stili di fusione, tutti nella prima versione** (deciso il 14 dicembre 2026): morbido, carta, istantanee sparse (vedi 4.5).
 - **La bottega dopo** (deciso il 14 dicembre 2026): i ritocchi a mano arrivano dopo la prima versione.
 - **Il file del progetto** (deciso il 14 dicembre 2026): si chiama «Phoenix».
+- **Licenza** (decisione N1, presa il 14 dicembre 2026): PolyForm Noncommercial 1.0.0, nel file `LICENSE.md`. Chiunque può usare, studiare e modificare l'app, ma non per guadagnarci. Il nome «Phoenix NeoCollage» e il logo restano dell'autore: chi modifica l'app e la ridistribuisce usa un altro nome e un altro logo. Lo dicono il README e, quando ci sarà, la scheda «Informazioni».
 - **Aspetto** (prototipo approvato il 14 dicembre 2026): il cielo di costellazioni, la cenere con le braci e la fiamma con la fenice, su fondo scuro, con oro e brace. I caratteri del prototipo sono Marcellus per i titoli e Jost per le frasi.
 
 ## 3. Principi
@@ -163,7 +164,6 @@ Il progetto ricorda tutto: quali foto, dove stanno nel collage, le cuciture, le 
 
 Si propongono, non si prendono da soli. Quando una viene presa, passa nella sezione 2 con la data.
 
-- **N1. La licenza.** Quale licenza dare al codice, e se riservare il nome e il logo come in Menabò.
 - **N2. L'estensione del file «Phoenix».** Per esempio `Phoenix.phoenix`, oppure una cartella «Phoenix» con dentro il progetto.
 - **N3. I modelli di intelligenza artificiale.** Quali usare per i volti, per la parte importante e per la bellezza. Si decide provandone due o tre e misurando peso, velocità e risultati, come in Menabò.
 - **N4. I caratteri e i colori.** Se tenere Marcellus e Jost del prototipo, con una licenza libera, e quali colori esatti.

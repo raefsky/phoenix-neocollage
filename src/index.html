@@ -148,6 +148,29 @@
       <button type="button" class="tasto-pieno" id="cmd-portatile-si">Scegli dove salvarlo</button>
       <button type="button" class="tasto" id="cmd-portatile-no">Annulla</button>
     </div>
+    <div class="conferma esporta" id="pannello-esporta" role="group" aria-labelledby="esporta-testo" hidden>
+      <p id="esporta-testo"></p>
+      <fieldset class="esporta-gruppo">
+        <legend>Formati</legend>
+        <label><input type="checkbox" name="esporta-formato" value="jpg" checked> JPEG</label>
+        <label><input type="checkbox" name="esporta-formato" value="png"> PNG</label>
+        <label><input type="checkbox" name="esporta-formato" value="pdf"> PDF</label>
+      </fieldset>
+      <fieldset class="esporta-gruppo" id="esporta-stampa">
+        <legend>Nel PDF</legend>
+        <label>Margine bianco
+          <select id="esporta-margine">
+            <option value="0">nessuno</option>
+            <option value="5">5 millimetri</option>
+            <option value="10">1 centimetro</option>
+          </select>
+        </label>
+        <label><input type="checkbox" id="esporta-abbondanza"> Abbondanza di 3 millimetri per il taglio</label>
+        <label><input type="checkbox" id="esporta-segni"> Segni di taglio</label>
+      </fieldset>
+      <button type="button" class="tasto-pieno" id="cmd-esporta-si">Esporta</button>
+      <button type="button" class="tasto" id="cmd-esporta-no">Annulla</button>
+    </div>
     <fieldset class="stili">
       <legend class="solo-lettori">Stile</legend>
       <label><input type="radio" name="stile" value="morbido" checked><span>Morbido</span></label>
@@ -157,6 +180,7 @@
     <button type="button" class="tasto" id="cmd-opzioni" aria-expanded="false" aria-controls="opzioni">Opzioni</button>
     <button type="button" class="tasto interruttore" id="cmd-accordo" aria-pressed="false">Accorda i colori</button>
     <button type="button" class="tasto interruttore" id="cmd-effetti" aria-pressed="true">Effetti</button>
+    <button type="button" class="tasto" id="cmd-esporta" aria-expanded="false" aria-controls="pannello-esporta">Esporta</button>
     <button type="button" class="tasto" id="cmd-salva" aria-keyshortcuts="Control+S">Salva il progetto</button>
     <button type="button" class="tasto" id="cmd-salva-portatile">Salva portatile</button>
     <button type="button" class="tasto" id="cmd-torna-cenere">Torna alla cenere</button>

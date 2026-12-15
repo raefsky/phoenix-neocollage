@@ -59,6 +59,7 @@ node strumenti/prova-fenice.mjs
 node strumenti/prova-opzioni.mjs
 node strumenti/prova-progetto.mjs
 node strumenti/prova-portatile.mjs
+node strumenti/prova-esporta.mjs
 ```
 
 Le foto di prova sono disegnate dal codice in `strumenti/foto-prova.mjs`: quindici foto in tre giornate, di forme diverse, con la data di scatto scritta dentro come fa una fotocamera, più due foto quasi uguali e una mossa. `scriviFoto` scrive un elenco qualsiasi, anche foto senza data o in PNG. Mai foto vere di persone.
@@ -123,3 +124,10 @@ Il file portatile comincia con la riga `PHOENIXP1`, poi quattro byte con la lung
 
 `prova-portatile.mjs` prova prima la pulizia da sola, con una foto inventata piena di luogo e dati della fotocamera, poi salva un portatile e lo riapre in un secondo browser con la memoria vuota, come su un altro computer.
 
+## L'esportazione
+
+Lo schermo e l'esportazione usano lo stesso disegno: `dipingiMorbido` in `95-fiamma.js` per lo stile morbido, `pittoreSparse` e `fotoSparse` per carta e istantanee. Ricevono la misura della tela e il modo di avere le foto: lo schermo usa le miniature e le foto ridotte che tiene in memoria, l'esportazione legge i file a piena misura (`99-esporta.js`) e chiude le immagini appena ha finito. Se intanto il collage, lo stile o le opzioni cambiano, l'esportazione si ferma e lo dice; un semplice ridisegno del foglio, per esempio quando cambia la finestra, non la ferma.
+
+`src/js/57-stampa.js` fa i calcoli: la misura in punti, il posto del foglio, dell'abbondanza, dell'immagine e dei segni nel PDF, e il PDF stesso, scritto a mano, con un'immagine JPEG. Scrive anche i punti per pollice nel blocco JFIF del JPEG e in un pezzo pHYs del PNG. Per l'abbondanza l'immagine si allarga ripetendo l'ultima riga di punti di ogni lato, così il foglio tagliato mostra esattamente il collage.
+
+`prova-esporta.mjs` prova prima i calcoli da soli, poi esporta dall'app e confronta ogni file, rimpicciolito, con il foglio sullo schermo.

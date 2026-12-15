@@ -204,8 +204,12 @@ async function miniaturaDi(foto) {
   } catch { return null; }
 }
 
+const fotoDellaBrace = (id) => fiamma.braci.find((b) => b.foto.id === id).foto;
+const celleDi = (tessere, Wp, Hp) => tessere.map((t) => ({ x0: Math.round(t.x * Wp), y0: Math.round(t.y * Hp), x1: Math.round((t.x + t.w) * Wp), y1: Math.round((t.y + t.h) * Hp) }));
+
 async function disegnaFoglio() {
   const giro = ++fiamma.giro;
+  const vivo = () => giro === fiamma.giro;
   const { w: W, h: H } = misuraFoglio();
   const dpr = window.devicePixelRatio || 1;
   const Wp = Math.round(W * dpr), Hp = Math.round(H * dpr);
@@ -213,15 +217,14 @@ async function disegnaFoglio() {
   foglioTela.width = Wp; foglioTela.height = Hp;
   const g = foglioTela.getContext('2d');
   foglio.dataset.stile = fiamma.stile;
-  if (fiamma.stile !== 'morbido') { await disegnaSparse(giro, g, Wp, Hp); return; }
+  if (fiamma.stile !== 'morbido') { await disegnaSparse(vivo, g, Wp, Hp); return; }
   posizionaTessere();
   delete foglio.dataset.pezzi;
   const tessere = fiamma.collage.tessere;
-  const celle = tessere.map((t) => ({ x0: Math.round(t.x * Wp), y0: Math.round(t.y * Hp), x1: Math.round((t.x + t.w) * Wp), y1: Math.round((t.y + t.h) * Hp) }));
-  const fotoDi = (t) => fiamma.braci.find((b) => b.foto.id === t.id).foto;
+  const celle = celleDi(tessere, Wp, Hp);
   // Subito le miniature, con i tagli dritti
-  const miniature = await Promise.all(tessere.map((t) => miniaturaDi(fotoDi(t))));
-  if (giro !== fiamma.giro) return;
+  const miniature = await Promise.all(tessere.map((t) => miniaturaDi(fotoDellaBrace(t.id))));
+  if (!vivo()) return;
   tessere.forEach((t, i) => {
     const img = miniature[i], c = celle[i], q = t.taglio;
     if (img) g.drawImage(img, q.x * img.width, q.y * img.height, q.w * img.width, q.h * img.height, c.x0, c.y0, c.x1 - c.x0, c.y1 - c.y0);
@@ -229,17 +232,34 @@ async function disegnaFoglio() {
   tingiTela(g, Wp, Hp);
   // Poi lo stile morbido, con le foto lette dal file
   const inizio = performance.now();
+  const fatto = await dipingiMorbido(Wp, Hp, immagineDi, vivo);
+  if (!fatto) return;
+  g.putImageData(new ImageData(fatto.data, Wp, Hp), 0, 0);
+  const cuciture = fatto.cuciture;
+  fiamma.cuciture = cuciture;
+  fiamma.stampa = tessere.map((t) => ({ id: t.id, px: fotoDellaBrace(t.id).w * t.taglio.w, frazione: t.w }));
+  const punti = cuciture.reduce((a, k) => a + k.d.length, 0), storti = cuciture.reduce((a, k) => a + k.d.filter((v) => v !== 0).length, 0);
+  foglio.dataset.cuciture = JSON.stringify({ n: cuciture.length, storte: punti ? +(storti / punti).toFixed(3) : 0 });
+  foglio.dataset.ms = Math.round(performance.now() - inizio);
+  foglio.dataset.pronto = giro;
+  dopoIlDisegno();
+}
+
+// Lo stile morbido a una misura qualsiasi: lo schermo e l'esportazione usano lo stesso disegno.
+// immagine(foto, larghezza) dà la foto alla misura che serve; vivo() dice se il lavoro serve ancora.
+async function dipingiMorbido(Wp, Hp, immagine, vivo) {
+  const tessere = fiamma.collage.tessere;
+  const celle = celleDi(tessere, Wp, Hp);
   const margine = Math.round(MARGINE_CUCITURA * Math.min(Wp, Hp));
   const pezzi = [];
   for (let i = 0; i < tessere.length; i++) {
-    const t = tessere[i], c = celle[i], foto = fotoDi(t);
+    const t = tessere[i], c = celle[i], foto = fotoDellaBrace(t.id);
     const e = fiamma.elementi.find((x) => x.id === t.id);
     const mg = [c.x0 > 0 ? margine : 0, c.x1 < Wp ? margine : 0, c.y0 > 0 ? margine : 0, c.y1 < Hp ? margine : 0];
     const cw = c.x1 - c.x0, ch = c.y1 - c.y0;
     const f = finestraEstesa(t.taglio, e.parte, cw, ch, mg);
-    const img = await immagineDi(foto, cw / f.nucleo.w);
-    if (giro !== fiamma.giro) return;
-    if (!img) return;
+    const img = await immagine(foto, cw / f.nucleo.w);
+    if (!vivo() || !img) return null;
     const E = { x0: c.x0 - mg[0], y0: c.y0 - mg[2], x1: c.x1 + mg[1], y1: c.y1 + mg[3] };
     const ew = E.x1 - E.x0, eh = E.y1 - E.y0, es = f.estesa;
     const tela = new OffscreenCanvas(ew, eh);
@@ -258,29 +278,38 @@ async function disegnaFoglio() {
   }
   if (fiamma.accordo) accordaColori(pezzi);
   const { data, cuciture } = cuciMorbido({ W: Wp, H: Hp, tessere: pezzi, margine });
-  if (giro !== fiamma.giro) return;
-  g.putImageData(new ImageData(tingi(data, fiamma.opzioni.atmosfera), Wp, Hp), 0, 0);
-  fiamma.cuciture = cuciture;
-  fiamma.stampa = tessere.map((t) => ({ id: t.id, px: fotoDi(t).w * t.taglio.w, frazione: t.w }));
-  const punti = cuciture.reduce((a, k) => a + k.d.length, 0), storti = cuciture.reduce((a, k) => a + k.d.filter((v) => v !== 0).length, 0);
-  foglio.dataset.cuciture = JSON.stringify({ n: cuciture.length, storte: punti ? +(storti / punti).toFixed(3) : 0 });
-  foglio.dataset.ms = Math.round(performance.now() - inizio);
-  foglio.dataset.pronto = giro;
-  dopoIlDisegno();
+  if (!vivo()) return null;
+  return { data: tingi(data, fiamma.opzioni.atmosfera), cuciture };
 }
 
 // ---- Carta e istantanee: lo sfondo preso dalle foto, poi le foto appoggiate, con l'ombra
-async function disegnaSparse(giro, g, Wp, Hp) {
+async function disegnaSparse(vivo, g, Wp, Hp) {
   const inizio = performance.now();
-  const tessere = fiamma.collage.tessere;
   const A = proporzioneFoglio();
-  const pezzi = disponiSparse(tessere, fiamma.elementi, { stile: fiamma.stile, proporzione: A, seme: fiamma.collage.seme });
+  const pezzi = disponiSparse(fiamma.collage.tessere, fiamma.elementi, { stile: fiamma.stile, proporzione: A, seme: fiamma.collage.seme });
   fiamma.pezzi = pezzi;
   posizionaTessere(pezzi);
-  const fotoDi = (id) => fiamma.braci.find((b) => b.foto.id === id).foto;
+  const pittore = await pittoreSparse(g, Wp, Hp, pezzi);
+  if (!vivo()) return;
+  pittore.disegna(new Map(pezzi.map((p) => [p.id, pittore.tela(pittore.miniature.get(p.id), p)])));
+  // Poi le foto lette dal file, alla misura che serve
+  const finali = await fotoSparse(pittore, pezzi, Hp, immagineDi, vivo);
+  if (!finali) return;
+  pittore.disegna(finali);
+  fiamma.stampa = pezzi.map((p) => ({ id: p.id, px: fotoDellaBrace(p.id).w * p.finestra.w, frazione: p.w / A }));
+  foglio.dataset.pezzi = JSON.stringify(pezzi.map((p) => ({ id: p.id, ruolo: p.ruolo, gradi: +(p.angolo * 180 / Math.PI).toFixed(2), ...riquadro(angoliPezzo(p)) })));
+  delete foglio.dataset.cuciture;
+  foglio.dataset.ms = Math.round(performance.now() - inizio);
+  foglio.dataset.pronto = fiamma.giro;
+  dopoIlDisegno();
+}
+
+// Il pittore di carta e istantanee, per una tela di misura qualsiasi
+async function pittoreSparse(g, Wp, Hp, pezzi) {
+  const tessere = fiamma.collage.tessere;
+  const A = Wp / Hp;
   const miniature = new Map();
-  for (const t of tessere) miniature.set(t.id, await miniaturaDi(fotoDi(t.id)));
-  if (giro !== fiamma.giro) return;
+  for (const t of tessere) miniature.set(t.id, await miniaturaDi(fotoDellaBrace(t.id)));
   const u = Hp;
   // Lo sfondo: le foto stesse, piccolissime e poi ingrandite, quindi molto sfocate, e un po' scurite
   const pw = A >= 1 ? 36 : Math.max(8, Math.round(36 * A)), ph = A >= 1 ? Math.max(8, Math.round(36 / A)) : 36;
@@ -296,8 +325,10 @@ async function disegnaSparse(giro, g, Wp, Hp) {
   const tela = (img, p, tinta = true) => {
     const w = Math.max(1, Math.round(p.w * u)), h = Math.max(1, Math.round(p.h * u)), f = p.finestra;
     const c = new OffscreenCanvas(w, h);
-    if (img) c.getContext('2d').drawImage(img, f.x * img.width, f.y * img.height, f.w * img.width, f.h * img.height, 0, 0, w, h);
-    if (tinta) tingiTela(c.getContext('2d'), w, h);
+    const cg = c.getContext('2d');
+    cg.imageSmoothingEnabled = true; cg.imageSmoothingQuality = 'high';
+    if (img) cg.drawImage(img, f.x * img.width, f.y * img.height, f.w * img.width, f.h * img.height, 0, 0, w, h);
+    if (tinta) tingiTela(cg, w, h);
     return c;
   };
   const disegna = (foto) => {
@@ -322,16 +353,19 @@ async function disegnaSparse(giro, g, Wp, Hp) {
         g.shadowColor = 'transparent';
       }
       g.drawImage(foto.get(p.id), -w / 2, -h / 2, w, h);
-      if (fiamma.stile === 'istantanee') { g.strokeStyle = 'rgba(0, 0, 0, 0.08)'; g.lineWidth = 1; g.strokeRect(-w / 2, -h / 2, w, h); }
+      if (fiamma.stile === 'istantanee') { g.strokeStyle = 'rgba(0, 0, 0, 0.08)'; g.lineWidth = Math.max(1, u / 1500); g.strokeRect(-w / 2, -h / 2, w, h); }
       g.restore();
     }
   };
-  disegna(new Map(pezzi.map((p) => [p.id, tela(miniature.get(p.id), p)])));
-  // Poi le foto lette dal file, alla misura che serve
+  return { miniature, tela, disegna };
+}
+
+// Le foto di carta e istantanee alla misura che serve, con i colori accordati se si vuole
+async function fotoSparse({ tela }, pezzi, u, immagine, vivo) {
   const finali = new Map();
   for (const p of pezzi) {
-    const img = await immagineDi(fotoDi(p.id), (p.w * u) / p.finestra.w);
-    if (giro !== fiamma.giro) return;
+    const img = await immagine(fotoDellaBrace(p.id), (p.w * u) / p.finestra.w);
+    if (!vivo()) return null;
     finali.set(p.id, tela(img, p, !fiamma.accordo));
   }
   if (fiamma.accordo) {
@@ -342,13 +376,7 @@ async function disegnaSparse(giro, g, Wp, Hp) {
     accordaColori(dati);
     for (const d of dati) { tingi(d.img.data, fiamma.opzioni.atmosfera); d.tela.getContext('2d').putImageData(d.img, 0, 0); }
   }
-  disegna(finali);
-  fiamma.stampa = pezzi.map((p) => ({ id: p.id, px: fotoDi(p.id).w * p.finestra.w, frazione: p.w / A }));
-  foglio.dataset.pezzi = JSON.stringify(pezzi.map((p) => ({ id: p.id, ruolo: p.ruolo, gradi: +(p.angolo * 180 / Math.PI).toFixed(2), ...riquadro(angoliPezzo(p)) })));
-  delete foglio.dataset.cuciture;
-  foglio.dataset.ms = Math.round(performance.now() - inizio);
-  foglio.dataset.pronto = giro;
-  dopoIlDisegno();
+  return finali;
 }
 
 // L'atmosfera su una tela già disegnata

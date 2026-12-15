@@ -53,6 +53,7 @@ node strumenti/prova-cenere.mjs
 node strumenti/prova-occhio.mjs
 node strumenti/prova-gerarchia.mjs
 node strumenti/prova-disposizione.mjs
+node strumenti/prova-morbido.mjs
 ```
 
 Le foto di prova sono disegnate dal codice in `strumenti/foto-prova.mjs`: quindici foto in tre giornate, di forme diverse, con la data di scatto scritta dentro come fa una fotocamera, più due foto quasi uguali e una mossa. `scriviFoto` scrive un elenco qualsiasi, anche foto senza data o in PNG. Mai foto vere di persone.
@@ -76,5 +77,11 @@ Quando l'occhio finisce, l'app spegne le foto mosse e i doppioni meno nitidi, ma
 `src/js/90-disposizione.js` non usa la pagina: riceve le foto con ruolo, parte importante, sguardo, giorno, colore e ricchezza, e torna dove va ognuna. Il foglio si taglia in due, poi ogni parte ancora in due, finché ogni foto ha il suo posto; la superficie di ogni posto viene dal ruolo. Fra i modi di tagliare, una ricerca a piccoli passi tiene quello che costa meno: il costo cresce quando una foto si ritaglia molto, quando si taglia la parte importante (per i volti quasi mai accettato), quando la protagonista è lontana dal punto forte, quando uno sguardo va verso il bordo, quando si toccano giorni diversi, colori lontani o due foto piene di cose, e quando il peso visivo pende da una parte. Ogni seme preferisce un punto forte e pesa le regole un po' a modo suo, così ogni collage nasce diverso; con lo stesso seme torna uguale.
 
 `src/js/95-fiamma.js` disegna il foglio: prima con le miniature, poi con le foto lette dal file alla misura che serve. `prova-disposizione.mjs` prova il metodo da solo, con tante raccolte inventate e tanti semi, e poi la fiamma nell'app.
+
+## Lo stile morbido
+
+`src/js/92-fusione.js` lavora sui punti delle immagini, senza la pagina. Ogni foto si allunga sotto le vicine di una striscia larga il 4% del lato corto del foglio; se la foto non ha abbastanza bordo, si ingrandisce al massimo di un quarto, senza perdere la parte importante. Per ogni coppia di foto vicine, la cucitura si cerca riga per riga (programmazione dinamica): costa poco dove le due foto hanno colori e contorni simili, non può entrare nelle parti importanti e torna sul taglio vicino agli incroci. Poi le due foto si dividono in basse frequenze (sfocate) e dettagli: le prime si fondono in una fascia larga, che si stringe fra foto molto diverse, i secondi in una fascia di tre punti. L'accordo dei colori sposta un poco la tinta media di ogni foto verso quella di tutte, senza toccare la luce.
+
+`src/js/95-fiamma.js` prepara le immagini allungate e mette sul foglio il risultato. `prova-morbido.mjs` prova le cuciture su immagini fatte apposta e poi lo stile nell'app.
 
 Serve solo Node per montare. Per icone e prove servono Playwright e Chromium.

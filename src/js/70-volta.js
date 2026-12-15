@@ -30,9 +30,15 @@ async function apriCartella() {
     return;
   }
   if (!scelta) return;
+  await caricaCartella(scelta);
+}
+
+// Guarda le foto di una cartella scelta (o di un progetto portatile) e mostra il cielo.
+// Torna true se il cielo c'è.
+async function caricaCartella(scelta) {
   if (!scelta.file.length) {
     mostraSoglia(`Nella cartella «${scelta.nome}» non ho trovato foto. Prova con un'altra.`);
-    return;
+    return false;
   }
   mostraSoglia(`Sto guardando le foto: 0 di ${scelta.file.length}.`);
   const tasto = document.getElementById('cmd-apri');
@@ -43,7 +49,7 @@ async function apriCartella() {
   tasto.disabled = false;
   if (!foto.length) {
     mostraSoglia(`Le foto della cartella «${scelta.nome}» non si aprono. Prova con un'altra.`);
-    return;
+    return false;
   }
   for (const f of cielo.foto) URL.revokeObjectURL(f.miniatura);
   cielo.foto = foto;
@@ -53,8 +59,11 @@ async function apriCartella() {
   cielo.scelte = new Set();
   nuovaCartellaPerIlProgetto();
   mostraCielo(scartati);
-  // Se nella cartella c'è un progetto, l'app chiede se riaprirlo (tappa 11)
-  if (scelta.progetti?.length) offriProgetti(scelta.progetti);
+  // Un progetto scelto prima della cartella si riapre subito (tappa 11b);
+  // altrimenti, se nella cartella c'è un progetto, l'app chiede se riaprirlo (tappa 11)
+  if (progetto.inAttesa) { const p = progetto.inAttesa; progetto.inAttesa = null; riapriProgetto(p); }
+  else if (scelta.progetti?.length) offriProgetti(scelta.progetti);
+  return true;
 }
 
 function mostraSoglia(nota) {

@@ -58,6 +58,7 @@ node strumenti/prova-sparse.mjs
 node strumenti/prova-fenice.mjs
 node strumenti/prova-opzioni.mjs
 node strumenti/prova-progetto.mjs
+node strumenti/prova-portatile.mjs
 ```
 
 Le foto di prova sono disegnate dal codice in `strumenti/foto-prova.mjs`: quindici foto in tre giornate, di forme diverse, con la data di scatto scritta dentro come fa una fotocamera, più due foto quasi uguali e una mossa. `scriviFoto` scrive un elenco qualsiasi, anche foto senza data o in PNG. Mai foto vere di persone.
@@ -113,4 +114,12 @@ Serve solo Node per montare. Per icone e prove servono Playwright e Chromium.
 `src/js/98-progetto.js` scrive e legge il file `.phoenix`: un JSON con `app`, `formato` (oggi 1) e `versione`. Nel file ogni foto è un numero, il suo posto nell'elenco `foto`; riaprendo, le foto si ritrovano per nome e misura e i numeri tornano quelli della sessione. Ciò che l'occhio aveva visto torna nella sua memoria, quindi la cenere si riempie subito; la fiamma aspetta che l'occhio abbia dato i ruoli, poi rimette il collage salvato com'è. Per sapere se ci sono modifiche non salvate si confronta la parte del progetto che cambia con quella dell'ultimo salvataggio.
 
 `prova-progetto.mjs` salva, chiude, riapre e confronta; prova anche il secondo progetto, una foto che manca e il salvataggio senza permesso.
+
+## Il progetto portatile
+
+Il file portatile comincia con la riga `PHOENIXP1`, poi quattro byte con la lunghezza del JSON, poi il JSON del progetto, poi le copie delle foto una dopo l'altra. Nel JSON, `portatile.foto` dice per ogni foto il tipo, dove comincia e quanto è lunga. Un progetto normale comincia con `{`, quindi i due tipi non si confondono.
+
+`src/js/55-pulizia.js` fa le copie, solo con calcoli sui byte. Nei JPEG tiene i blocchi che servono a disegnare (JFIF, profilo colore, Adobe, tabelle e dati) e scrive un EXIF nuovo con solo il verso e la data di scatto; tutto il resto, e ciò che sta dopo la fine dell'immagine, resta fuori. Nei PNG toglie i pezzi di testo, l'EXIF e la data di modifica. Gli altri formati diventano PNG. Riaprendo, ogni copia diventa un `File` con la data di scatto salvata, e l'app la carica come se venisse da una cartella (`caricaCartella` in `70-volta.js`).
+
+`prova-portatile.mjs` prova prima la pulizia da sola, con una foto inventata piena di luogo e dati della fotocamera, poi salva un portatile e lo riapre in un secondo browser con la memoria vuota, come su un altro computer.
 

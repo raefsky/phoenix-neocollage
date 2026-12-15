@@ -35,7 +35,9 @@ function generatore(seme) {
 //   sguardo: verso dove guarda il volto più grande (+1 destra, -1 sinistra, 0 di fronte), e dove sta
 //   ricchezza: da 0 (foto calma: cielo, mare, prato) a 1 (foto piena di cose)
 // Torna le tessere: dove sta ogni foto sul foglio (in frazioni del foglio) e quale parte della foto si vede.
-function componiCollage(elementi, { proporzione = 1.5, seme = 1, giri = 14000 } = {}) {
+//   tempo: quando è stata scattata (in millisecondi), per l'ordine «seguendo il tempo»
+// ordine: 'libero', oppure 'tempo': le foto più vecchie a sinistra, le più nuove a destra
+function componiCollage(elementi, { proporzione = 1.5, seme = 1, giri = 14000, ordine = 'libero' } = {}) {
   const n = elementi.length;
   if (!n) return { tessere: [], costo: 0 };
   const caso = generatore(seme);
@@ -144,6 +146,19 @@ function componiCollage(elementi, { proporzione = 1.5, seme = 1, giri = 14000 } 
       }
     }
     if (lungo > 0) c += (regole.giorni * giorni + regole.colori * colori + regole.pieni * pieni) / lungo;
+    // Seguendo il tempo: chi viene dopo non sta a sinistra di chi viene prima, né sopra di lui nella stessa colonna
+    if (ordine === 'tempo') {
+      let fuori = 0;
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+          if (!(elementi[i].tempo < elementi[j].tempo)) continue;
+          const a = caselle[i], b = caselle[j];
+          if (b.x + b.w <= a.x + 1e-9) fuori += 1 + (a.x - b.x - b.w) / A;
+          else if (a.x + a.w > b.x + 1e-9 && b.y + b.h <= a.y + 1e-9) fuori += 0.5;
+        }
+      }
+      c += 14 * fuori / Math.max(1, n - 1);
+    }
     return dettagli ? { c, voci } : c;
   };
 

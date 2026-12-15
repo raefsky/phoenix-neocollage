@@ -353,6 +353,42 @@ button { font: inherit; color: inherit; }
 .stili label:hover input:not(:checked) + span { background: rgba(255, 198, 90, .12); }
 .foglio-fuoco { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 50; cursor: pointer; }
 .foglio.in-volo .tessere { visibility: hidden; }
+
+/* Le opzioni (tappa 10): un pannello accanto al foglio */
+.tavolo { flex: 1; display: flex; min-height: 0; }
+.tavolo > .banco { flex: 1; min-width: 0; }
+.opzioni {
+  width: 19rem; flex: none; overflow-y: auto; padding: 1rem 1.2rem 1.4rem;
+  background: rgba(20, 14, 12, .92); border-left: 1px solid rgba(255, 198, 90, .25); color: var(--pergamena);
+}
+.opzioni[hidden] { display: none; }
+.opzioni-titolo { margin: 0 0 .8rem; font-weight: 400; font-size: 1.35rem; color: var(--oro); }
+.opzione { margin: 0 0 1.1rem; padding: 0; border: 0; min-width: 0; }
+.opzione > label, .opzione legend { display: block; margin-bottom: .35rem; color: var(--oro); font-weight: 500; }
+.opzione legend { padding: 0; }
+.opzione-scelte { margin: .6rem 0 0; padding: 0; border: 0; }
+.opzione-scelte legend { font-size: .95rem; }
+.opzione-scelte label { display: flex; align-items: center; gap: .5rem; margin: .25rem 0; cursor: pointer; }
+.opzione-scelte input[type="radio"] { accent-color: var(--oro); width: 1rem; height: 1rem; margin: 0; }
+.opzioni select, .opzioni input[type="number"] {
+  width: 100%; box-sizing: border-box; padding: .4rem .55rem; font: inherit;
+  background: #241b17; color: var(--pergamena); border: 1px solid rgba(255, 198, 90, .55); border-radius: 8px;
+}
+.opzioni select:focus-visible, .opzioni input:focus-visible, .opzioni button:focus-visible { outline: 3px solid var(--oro); outline-offset: 2px; }
+.opzione-coppia { display: flex; gap: .6rem; margin-top: .6rem; }
+.opzione-coppia label { flex: 1; font-size: .9rem; color: var(--cenere); }
+.opzione-coppia input { margin-top: .25rem; }
+.opzione-colore { margin-left: 1.5rem !important; }
+.opzione-colore input { width: 3rem; height: 1.8rem; padding: 0; border: 1px solid rgba(255, 198, 90, .55); border-radius: 6px; background: none; cursor: pointer; }
+.opzione-nota { margin: 0 0 .3rem; color: var(--cenere); font-size: .9rem; }
+.opzione-nota[hidden] { display: none; }
+#op-sfondo:disabled label { opacity: .55; cursor: default; }
+.opzione-avviso { margin-top: .7rem; padding: .6rem .75rem; border: 1px solid rgba(255, 106, 42, .7); border-radius: 10px; background: #27150e; }
+.opzione-avviso p { margin: 0 0 .5rem; font-size: .92rem; line-height: 1.4; }
+@media (max-width: 760px) {
+  .tavolo { flex-direction: column; }
+  .opzioni { width: auto; max-height: 48%; border-left: 0; border-top: 1px solid rgba(255, 198, 90, .25); }
+}
 </style>
 </head>
 <body>
@@ -411,12 +447,73 @@ button { font: inherit; color: inherit; }
     <h1 class="testata-titolo" id="titolo-fiamma" tabindex="-1">La fiamma</h1>
     <p class="testata-conto" id="fiamma-guida">Passa sopra a una foto per sapere perché sta lì.</p>
   </header>
+  <div class="tavolo">
   <div class="banco" id="banco">
     <div class="foglio" id="foglio">
       <canvas class="foglio-tela" id="foglio-tela" aria-hidden="true"></canvas>
       <ul class="tessere" id="tessere" aria-label="Il collage"></ul>
       <canvas class="foglio-fuoco" id="foglio-fuoco" hidden aria-hidden="true"></canvas>
     </div>
+  </div>
+  <aside class="opzioni" id="opzioni" aria-labelledby="titolo-opzioni" hidden>
+    <h2 class="opzioni-titolo" id="titolo-opzioni">Opzioni</h2>
+    <div class="opzione">
+      <label for="op-formato">Formato</label>
+      <select id="op-formato">
+        <option value="1:1">1:1, quadrato</option>
+        <option value="4:5">4:5</option>
+        <option value="3:2" selected>3:2</option>
+        <option value="4:3">4:3</option>
+        <option value="16:9">16:9</option>
+        <option value="A4">A4, per la stampa</option>
+        <option value="A3">A3, per la stampa</option>
+        <option value="libera">Misura libera, per la stampa</option>
+      </select>
+      <fieldset class="opzione-scelte" id="op-verso">
+        <legend>Verso</legend>
+        <label><input type="radio" name="op-verso" value="orizzontale" checked> Orizzontale</label>
+        <label><input type="radio" name="op-verso" value="verticale"> Verticale</label>
+      </fieldset>
+      <div class="opzione-coppia" id="op-libera" hidden>
+        <label>Larghezza in cm <input type="number" id="op-larghezza" min="5" max="200" step="0.5" value="30"></label>
+        <label>Altezza in cm <input type="number" id="op-altezza" min="5" max="200" step="0.5" value="20"></label>
+      </div>
+      <div class="opzione-coppia" id="op-stampa" hidden>
+        <label>Punti per pollice <input type="number" id="op-dpi" min="72" max="1200" step="1" value="300"></label>
+      </div>
+      <div class="opzione-avviso" id="op-avviso" hidden>
+        <p id="op-avviso-testo"></p>
+        <button type="button" class="tasto" id="cmd-misura-adatta"></button>
+      </div>
+    </div>
+    <div class="opzione">
+      <label for="op-quante">Quante foto</label>
+      <select id="op-quante"><option value="0">Tutte</option></select>
+    </div>
+    <div class="opzione">
+      <label for="op-atmosfera">Atmosfera</label>
+      <select id="op-atmosfera">
+        <option value="naturali" selected>Colori naturali</option>
+        <option value="caldi">Colori caldi</option>
+        <option value="freddi">Colori freddi</option>
+        <option value="bn">Bianco e nero</option>
+      </select>
+    </div>
+    <fieldset class="opzione opzione-scelte" id="op-sfondo">
+      <legend>Sfondo</legend>
+      <p class="opzione-nota" id="op-sfondo-nota">Lo sfondo si vede con carta e istantanee.</p>
+      <label><input type="radio" name="op-sfondo" value="foto" checked> Preso dalle foto</label>
+      <label><input type="radio" name="op-sfondo" value="colore"> Un colore</label>
+      <label class="opzione-colore"><input type="color" id="op-colore" value="#e8dfcf" aria-label="Il colore dello sfondo"></label>
+      <label><input type="radio" name="op-sfondo" value="carta"> Una carta</label>
+    </fieldset>
+    <fieldset class="opzione opzione-scelte" id="op-ordine">
+      <legend>Ordine</legend>
+      <label><input type="radio" name="op-ordine" value="libero" checked> Libero</label>
+      <label><input type="radio" name="op-ordine" value="tempo"> Seguendo il tempo, da sinistra a destra</label>
+    </fieldset>
+    <button type="button" class="tasto" id="cmd-chiudi-opzioni">Chiudi le opzioni</button>
+  </aside>
   </div>
   <p class="nuvola" id="nuvola" hidden aria-hidden="true"></p>
   <div class="scelta fiamma-piede">
@@ -427,6 +524,7 @@ button { font: inherit; color: inherit; }
       <label><input type="radio" name="stile" value="carta"><span>Carta</span></label>
       <label><input type="radio" name="stile" value="istantanee"><span>Istantanee</span></label>
     </fieldset>
+    <button type="button" class="tasto" id="cmd-opzioni" aria-expanded="false" aria-controls="opzioni">Opzioni</button>
     <button type="button" class="tasto interruttore" id="cmd-accordo" aria-pressed="false">Accorda i colori</button>
     <button type="button" class="tasto interruttore" id="cmd-effetti" aria-pressed="true">Effetti</button>
     <button type="button" class="tasto" id="cmd-torna-cenere">Torna alla cenere</button>
@@ -447,7 +545,7 @@ button { font: inherit; color: inherit; }
 
 <dialog class="scheda" id="scheda-info" aria-labelledby="titolo-info">
   <h2 id="titolo-info">Phoenix NeoCollage</h2>
-  <p class="scheda-versione">Versione 0.9.0</p>
+  <p class="scheda-versione">Versione 0.10.0</p>
   <h3>Le tue foto</h3>
   <p>Le foto restano sul tuo computer. L'app non le invia a nessuno: non c'è un server e non serve un account. Le foto originali non si toccano mai.</p>
   <h3>Licenza</h3>
@@ -2110,7 +2208,9 @@ function generatore(seme) {
 //   sguardo: verso dove guarda il volto più grande (+1 destra, -1 sinistra, 0 di fronte), e dove sta
 //   ricchezza: da 0 (foto calma: cielo, mare, prato) a 1 (foto piena di cose)
 // Torna le tessere: dove sta ogni foto sul foglio (in frazioni del foglio) e quale parte della foto si vede.
-function componiCollage(elementi, { proporzione = 1.5, seme = 1, giri = 14000 } = {}) {
+//   tempo: quando è stata scattata (in millisecondi), per l'ordine «seguendo il tempo»
+// ordine: 'libero', oppure 'tempo': le foto più vecchie a sinistra, le più nuove a destra
+function componiCollage(elementi, { proporzione = 1.5, seme = 1, giri = 14000, ordine = 'libero' } = {}) {
   const n = elementi.length;
   if (!n) return { tessere: [], costo: 0 };
   const caso = generatore(seme);
@@ -2219,6 +2319,19 @@ function componiCollage(elementi, { proporzione = 1.5, seme = 1, giri = 14000 } 
       }
     }
     if (lungo > 0) c += (regole.giorni * giorni + regole.colori * colori + regole.pieni * pieni) / lungo;
+    // Seguendo il tempo: chi viene dopo non sta a sinistra di chi viene prima, né sopra di lui nella stessa colonna
+    if (ordine === 'tempo') {
+      let fuori = 0;
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+          if (!(elementi[i].tempo < elementi[j].tempo)) continue;
+          const a = caselle[i], b = caselle[j];
+          if (b.x + b.w <= a.x + 1e-9) fuori += 1 + (a.x - b.x - b.w) / A;
+          else if (a.x + a.w > b.x + 1e-9 && b.y + b.h <= a.y + 1e-9) fuori += 0.5;
+        }
+      }
+      c += 14 * fuori / Math.max(1, n - 1);
+    }
     return dettagli ? { c, voci } : c;
   };
 
@@ -2705,11 +2818,107 @@ function disponiSparse(tessere, elementi, { stile, proporzione: A, seme }) {
   return pezzi.map(({ e, ...p }) => p);
 }
 
+// ---- 94-formati.js
+// Formati e opzioni (tappa 10): i calcoli, senza pagina. Si provano anche da soli, in Node.
+// I formati: proporzioni per lo schermo, A4 e A3 per la stampa, e una misura libera in centimetri.
+const FORMATI = {
+  '1:1': { nome: '1:1', lati: [1, 1] },
+  '4:5': { nome: '4:5', lati: [5, 4] },
+  '3:2': { nome: '3:2', lati: [3, 2] },
+  '4:3': { nome: '4:3', lati: [4, 3] },
+  '16:9': { nome: '16:9', lati: [16, 9] },
+  A4: { nome: 'A4', lati: [29.7, 21], cm: true },
+  A3: { nome: 'A3', lati: [42, 29.7], cm: true },
+  libera: { nome: 'Misura libera', cm: true },
+};
+const ATMOSFERE = { naturali: 'Colori naturali', caldi: 'Colori caldi', freddi: 'Colori freddi', bn: 'Bianco e nero' };
+const MISURA_LIBERA = { min: 5, max: 200 };
+
+// Larghezza e altezza del foglio: in centimetri per la stampa, in parti per gli altri formati.
+// lati[0] è sempre il lato lungo; in verticale si scambiano.
+function latiDelFoglio({ formato = '3:2', verticale = false, libera = [30, 20] } = {}) {
+  const f = FORMATI[formato] || FORMATI['3:2'];
+  if (formato === 'libera') {
+    const c = (v) => Math.min(MISURA_LIBERA.max, Math.max(MISURA_LIBERA.min, Number(v) || MISURA_LIBERA.min));
+    return { w: c(libera[0]), h: c(libera[1]), cm: true };
+  }
+  const [a, b] = f.lati;
+  return verticale && a !== b ? { w: b, h: a, cm: !!f.cm } : { w: a, h: b, cm: !!f.cm };
+}
+const proporzioneDi = (opzioni) => { const l = latiDelFoglio(opzioni); return l.w / l.h; };
+
+// Quali braci entrano quando se ne vogliono meno di quelle accese: la protagonista sempre,
+// poi le più forti. Le comprimarie si ricontano sul nuovo numero.
+// voci: [{ id, punti, tempo, protagonista }] → [{ id, ruolo }] nell'ordine delle voci
+function scegliFoto(voci, quante) {
+  const n = voci.length;
+  const k = !quante || quante >= n ? n : Math.max(2, Math.min(n, Math.round(quante)));
+  const prot = voci.find((v) => v.protagonista) || voci[0];
+  const altre = voci.filter((v) => v !== prot)
+    .map((v, i) => ({ v, i }))
+    .sort((a, b) => (b.v.punti ?? -1) - (a.v.punti ?? -1) || (a.v.tempo ?? 0) - (b.v.tempo ?? 0) || a.i - b.i)
+    .map((x) => x.v);
+  const tenute = altre.slice(0, k - 1);
+  const comprimarie = k <= 2 ? 0 : k <= 4 ? 1 : k <= 9 ? 2 : 3;
+  const ruolo = new Map([[prot.id, 'protagonista']]);
+  tenute.forEach((v, i) => ruolo.set(v.id, i < comprimarie ? 'comprimaria' : 'coro'));
+  return voci.filter((v) => ruolo.has(v.id)).map((v) => ({ id: v.id, ruolo: ruolo.get(v.id) }));
+}
+
+// L'atmosfera, la stessa per tutte le foto: cambia i pixel di una foto già disegnata
+function tingi(data, atmosfera) {
+  if (!atmosfera || atmosfera === 'naturali') return data;
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i], g = data[i + 1], b = data[i + 2];
+    if (atmosfera === 'bn') {
+      // un bianco e nero comune, con un poco più di contrasto nei toni medi
+      const y = 0.299 * r + 0.587 * g + 0.114 * b;
+      const v = 128 + (y - 128) * 1.08;
+      data[i] = data[i + 1] = data[i + 2] = v;
+    } else if (atmosfera === 'caldi') {
+      data[i] = r * 1.05 + 8; data[i + 1] = g * 1.01 + 2; data[i + 2] = b * 0.88;
+    } else if (atmosfera === 'freddi') {
+      data[i] = r * 0.9; data[i + 1] = g * 0.99 + 2; data[i + 2] = b * 1.05 + 10;
+    }
+  }
+  return data;
+}
+
+// Basta ogni foto per la stampa? pezzi: [{ id, px, frazione }]: quanti pixel della foto si vedono
+// in larghezza, e quanta parte della larghezza del foglio occupano.
+// Sotto metà dei punti per pollice scelti, la foto si vedrebbe sgranata.
+function controllaStampa(pezzi, { larghezzaCm, dpi = 300 }) {
+  const soglia = dpi / 2;
+  let minimo = Infinity;
+  const deboli = [];
+  for (const p of pezzi) {
+    const pollici = (p.frazione * larghezzaCm) / 2.54;
+    const resa = pollici > 0 ? p.px / pollici : Infinity;
+    if (resa < minimo) minimo = resa;
+    if (resa < soglia) deboli.push({ id: p.id, dpi: Math.round(resa) });
+  }
+  deboli.sort((a, b) => a.dpi - b.dpi);
+  return { minimo: Math.round(minimo), soglia, deboli, scala: Math.min(1, minimo / soglia) };
+}
+
+// Una misura che basta: A4 al posto di A3 se basta, altrimenti una misura libera più piccola,
+// con le stesse proporzioni, in centimetri interi.
+function misuraAdatta(opzioni, scala) {
+  const l = latiDelFoglio(opzioni);
+  if (opzioni.formato === 'A3' && scala >= 21 / 29.7) return { formato: 'A4', verticale: !!opzioni.verticale, libera: opzioni.libera };
+  const w = Math.max(MISURA_LIBERA.min, Math.floor(l.w * scala)), h = Math.max(MISURA_LIBERA.min, Math.floor(l.h * scala));
+  return { formato: 'libera', verticale: !!opzioni.verticale, libera: [w, h] };
+}
+const parlaMisura = (o) => {
+  if (o.formato === 'libera') { const l = latiDelFoglio(o); return `${l.w} × ${l.h} cm`; }
+  return `${FORMATI[o.formato].nome}${o.formato === '1:1' ? '' : o.verticale ? ' in verticale' : ' in orizzontale'}`;
+};
+
 // ---- 95-fiamma.js
 // La fiamma (tappa 6): le braci accese diventano un collage sul foglio.
 // Tre stili: morbido (tappa 7), con le foto fuse lungo cuciture che seguono le loro forme;
 // carta e istantanee (tappa 8), con le foto appoggiate sul foglio.
-// Il vortice e la fenice arrivano con le prossime tappe.
+// La fenice è in 97-fenice.js (tappa 9), le opzioni in 96-opzioni.js (tappa 10).
 // Passando sopra a una foto (o con la tastiera) si legge perché sta lì.
 const sezioneFiamma = document.getElementById('fiamma');
 const banco = document.getElementById('banco');
@@ -2718,9 +2927,13 @@ const foglioTela = document.getElementById('foglio-tela');
 const elencoTessere = document.getElementById('tessere');
 const nuvola = document.getElementById('nuvola');
 const fiammaStato = document.getElementById('fiamma-stato');
-const PROPORZIONE_FOGLIO = 3 / 2;
-
-const fiamma = { collage: null, elementi: [], braci: [], immagini: new Map(), giro: 0, inAttesa: false, accordo: false, cuciture: [], stile: 'morbido', pezzi: [] };
+const fiamma = {
+  collage: null, elementi: [], braci: [], immagini: new Map(), giro: 0, inAttesa: false, accordo: false, cuciture: [], stile: 'morbido', pezzi: [],
+  // le opzioni (tappa 10): restano finché l'app è aperta
+  opzioni: { formato: '3:2', verticale: false, libera: [30, 20], dpi: 300, quante: 0, atmosfera: 'naturali', sfondo: 'foto', colore: '#e8dfcf', ordine: 'libero' },
+  stampa: [],
+};
+const proporzioneFoglio = () => proporzioneDi(fiamma.opzioni);
 
 const occhioFinito = () => cenere.occhioAssente || cenere.braci.every((b) => sguardoDi(b.foto) !== undefined || b.sguardoFallito);
 
@@ -2740,7 +2953,7 @@ function elementoDi(b, mediana, protagonista) {
     id: f.id, w: f.w, h: f.h,
     ruolo: b === protagonista ? 'protagonista' : b.ruolo === 'comprimaria' ? 'comprimaria' : 'coro',
     parte: r?.parte || null, parteForte: forte, sguardo,
-    giorno: chiaveGiorno(f.data), colore: f.colore, ricchezza,
+    giorno: chiaveGiorno(f.data), colore: f.colore, ricchezza, tempo: f.data?.getTime?.() ?? 0,
   };
 }
 
@@ -2765,26 +2978,38 @@ function accendiFiamma() {
   document.getElementById('titolo-fiamma').focus({ preventScroll: true });
 }
 
-function componiFiamma() {
-  const accese = cenere.braci.filter((b) => b.accesa);
-  const nitide = accese.map((b) => sguardoDi(b.foto)?.nitidezza).filter((v) => v !== undefined).sort((a, b) => a - b);
+// nuova: un collage nuovo, con la fenice e l'annuncio. Altrimenti si ricompone lo stesso seme
+// con le opzioni cambiate, in silenzio.
+function componiFiamma({ nuova = true } = {}) {
+  const tutte = cenere.braci.filter((b) => b.accesa);
+  const nitide = tutte.map((b) => sguardoDi(b.foto)?.nitidezza).filter((v) => v !== undefined).sort((a, b) => a - b);
   const mediana = nitide.length ? nitide[Math.floor(nitide.length / 2)] : 1;
-  const protagonista = accese.find((b) => b.ruolo === 'protagonista') || accese.find((b) => b.foto.id === cenere.protagonista) || accese[0];
+  const protagonista = tutte.find((b) => b.ruolo === 'protagonista') || tutte.find((b) => b.foto.id === cenere.protagonista) || tutte[0];
+  // quante foto: la protagonista sempre, poi le più forti
+  const scelte = scegliFoto(tutte.map((b) => ({ id: b.foto.id, punti: b.valutazione?.punti, tempo: b.foto.data?.getTime?.(), protagonista: b === protagonista })), fiamma.opzioni.quante);
+  const ruoli = new Map(scelte.map((x) => [x.id, x.ruolo]));
+  const accese = tutte.filter((b) => ruoli.has(b.foto.id));
   fiamma.braci = accese;
-  fiamma.elementi = accese.map((b) => elementoDi(b, mediana, protagonista));
+  fiamma.elementi = accese.map((b) => ({ ...elementoDi(b, mediana, protagonista), ruolo: ruoli.get(b.foto.id) }));
+  const regole = { proporzione: proporzioneFoglio(), ordine: fiamma.opzioni.ordine };
   // «Un'altra fiamma» deve dare davvero un altro collage: se un seme ridà lo stesso, se ne prova un altro
   const impronta = (c) => c && JSON.stringify(c.tessere.map((t) => [t.id, t.x.toFixed(3), t.y.toFixed(3)]));
   const prima = impronta(fiamma.collage);
-  for (let prova = 0; prova < 6; prova++) {
-    const seme = (Math.random() * 4294967296) >>> 0;
-    fiamma.collage = componiCollage(fiamma.elementi, { proporzione: PROPORZIONE_FOGLIO, seme });
-    if (impronta(fiamma.collage) !== prima) break;
+  if (!nuova && fiamma.collage) fiamma.collage = componiCollage(fiamma.elementi, { ...regole, seme: fiamma.collage.seme });
+  else {
+    for (let prova = 0; prova < 6; prova++) {
+      const seme = (Math.random() * 4294967296) >>> 0;
+      fiamma.collage = componiCollage(fiamma.elementi, { ...regole, seme });
+      if (impronta(fiamma.collage) !== prima) break;
+    }
   }
   preparaTessere();
   disegnaFoglio();
-  avviaFenice();
   const nome = nomeSenzaEstensione(protagonista.foto);
   fiammaStato.textContent = `Il collage è pronto: ${accese.length} foto, la protagonista è «${nome}». Ogni fiamma è diversa: «Un'altra fiamma» ne prova un'altra.`;
+  aggiornaQuante(tutte.length);
+  if (!nuova) return;
+  avviaFenice();
   annuncia(`Il collage è pronto: ${accese.length} foto. La protagonista è «${nome}».`);
 }
 
@@ -2817,7 +3042,8 @@ function posizionaTessere(pezzi = null) {
     let r;
     if (pezzi) {
       const k = pezzi.findIndex((p) => p.id === id), q = riquadro(angoliPezzo(pezzi[k]));
-      r = { x: q.x0 / PROPORZIONE_FOGLIO, y: q.y0, w: (q.x1 - q.x0) / PROPORZIONE_FOGLIO, h: q.y1 - q.y0 };
+      const A = proporzioneFoglio();
+      r = { x: q.x0 / A, y: q.y0, w: (q.x1 - q.x0) / A, h: q.y1 - q.y0 };
       li.style.zIndex = k + 1;
     } else {
       r = fiamma.collage.tessere.find((t) => t.id === id);
@@ -2858,8 +3084,9 @@ function perchePosto(t) {
 // ---- Il disegno del foglio
 function misuraFoglio() {
   const W = banco.clientWidth - 32, H = banco.clientHeight - 32;
-  const w = Math.max(120, Math.min(W, H * PROPORZIONE_FOGLIO));
-  return { w: Math.round(w), h: Math.round(w / PROPORZIONE_FOGLIO) };
+  const A = proporzioneFoglio();
+  const w = Math.max(80, Math.min(W, H * A));
+  return { w: Math.round(w), h: Math.round(w / A) };
 }
 
 // Una foto alla misura che serve: prima la miniatura, poi dal file, ridotta quanto basta
@@ -2907,6 +3134,7 @@ async function disegnaFoglio() {
     const img = miniature[i], c = celle[i], q = t.taglio;
     if (img) g.drawImage(img, q.x * img.width, q.y * img.height, q.w * img.width, q.h * img.height, c.x0, c.y0, c.x1 - c.x0, c.y1 - c.y0);
   });
+  tingiTela(g, Wp, Hp);
   // Poi lo stile morbido, con le foto lette dal file
   const inizio = performance.now();
   const margine = Math.round(MARGINE_CUCITURA * Math.min(Wp, Hp));
@@ -2939,19 +3167,22 @@ async function disegnaFoglio() {
   if (fiamma.accordo) accordaColori(pezzi);
   const { data, cuciture } = cuciMorbido({ W: Wp, H: Hp, tessere: pezzi, margine });
   if (giro !== fiamma.giro) return;
-  g.putImageData(new ImageData(data, Wp, Hp), 0, 0);
+  g.putImageData(new ImageData(tingi(data, fiamma.opzioni.atmosfera), Wp, Hp), 0, 0);
   fiamma.cuciture = cuciture;
+  fiamma.stampa = tessere.map((t) => ({ id: t.id, px: fotoDi(t).w * t.taglio.w, frazione: t.w }));
   const punti = cuciture.reduce((a, k) => a + k.d.length, 0), storti = cuciture.reduce((a, k) => a + k.d.filter((v) => v !== 0).length, 0);
   foglio.dataset.cuciture = JSON.stringify({ n: cuciture.length, storte: punti ? +(storti / punti).toFixed(3) : 0 });
   foglio.dataset.ms = Math.round(performance.now() - inizio);
   foglio.dataset.pronto = giro;
+  dopoIlDisegno();
 }
 
 // ---- Carta e istantanee: lo sfondo preso dalle foto, poi le foto appoggiate, con l'ombra
 async function disegnaSparse(giro, g, Wp, Hp) {
   const inizio = performance.now();
   const tessere = fiamma.collage.tessere;
-  const pezzi = disponiSparse(tessere, fiamma.elementi, { stile: fiamma.stile, proporzione: PROPORZIONE_FOGLIO, seme: fiamma.collage.seme });
+  const A = proporzioneFoglio();
+  const pezzi = disponiSparse(tessere, fiamma.elementi, { stile: fiamma.stile, proporzione: A, seme: fiamma.collage.seme });
   fiamma.pezzi = pezzi;
   posizionaTessere(pezzi);
   const fotoDi = (id) => fiamma.braci.find((b) => b.foto.id === id).foto;
@@ -2960,24 +3191,33 @@ async function disegnaSparse(giro, g, Wp, Hp) {
   if (giro !== fiamma.giro) return;
   const u = Hp;
   // Lo sfondo: le foto stesse, piccolissime e poi ingrandite, quindi molto sfocate, e un po' scurite
-  const piccolo = new OffscreenCanvas(36, 24), pg = piccolo.getContext('2d');
+  const pw = A >= 1 ? 36 : Math.max(8, Math.round(36 * A)), ph = A >= 1 ? Math.max(8, Math.round(36 / A)) : 36;
+  const piccolo = new OffscreenCanvas(pw, ph), pg = piccolo.getContext('2d');
   for (const t of tessere) {
     const img = miniature.get(t.id), q = t.taglio;
-    if (img) pg.drawImage(img, q.x * img.width, q.y * img.height, q.w * img.width, q.h * img.height, t.x * 36, t.y * 24, t.w * 36, t.h * 24);
+    if (img) pg.drawImage(img, q.x * img.width, q.y * img.height, q.w * img.width, q.h * img.height, t.x * pw, t.y * ph, t.w * pw, t.h * ph);
   }
+  tingiTela(pg, pw, ph);
   const medio = new OffscreenCanvas(Math.max(1, Math.round(Wp / 16)), Math.max(1, Math.round(Hp / 16)));
   medio.getContext('2d').drawImage(piccolo, 0, 0, medio.width, medio.height);
-  const tela = (img, p) => {
+  const fondo = fiamma.opzioni.sfondo === 'carta' ? cartaDiFondo(Wp, Hp, fiamma.collage.seme) : null;
+  const tela = (img, p, tinta = true) => {
     const w = Math.max(1, Math.round(p.w * u)), h = Math.max(1, Math.round(p.h * u)), f = p.finestra;
     const c = new OffscreenCanvas(w, h);
     if (img) c.getContext('2d').drawImage(img, f.x * img.width, f.y * img.height, f.w * img.width, f.h * img.height, 0, 0, w, h);
+    if (tinta) tingiTela(c.getContext('2d'), w, h);
     return c;
   };
   const disegna = (foto) => {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-    g.drawImage(medio, 0, 0, Wp, Hp);
-    g.fillStyle = 'rgba(22, 15, 12, 0.5)'; g.fillRect(0, 0, Wp, Hp);
+    // lo sfondo: le foto sfocate e scurite, un colore, o una carta
+    if (fiamma.opzioni.sfondo === 'colore') { g.fillStyle = fiamma.opzioni.colore; g.fillRect(0, 0, Wp, Hp); }
+    else if (fondo) g.drawImage(fondo, 0, 0);
+    else {
+      g.drawImage(medio, 0, 0, Wp, Hp);
+      g.fillStyle = 'rgba(22, 15, 12, 0.5)'; g.fillRect(0, 0, Wp, Hp);
+    }
     for (const p of pezzi) {
       const w = p.w * u, h = p.h * u, c = p.cornice;
       g.save();
@@ -3000,7 +3240,7 @@ async function disegnaSparse(giro, g, Wp, Hp) {
   for (const p of pezzi) {
     const img = await immagineDi(fotoDi(p.id), (p.w * u) / p.finestra.w);
     if (giro !== fiamma.giro) return;
-    finali.set(p.id, tela(img, p));
+    finali.set(p.id, tela(img, p, !fiamma.accordo));
   }
   if (fiamma.accordo) {
     const dati = pezzi.map((p) => {
@@ -3008,13 +3248,23 @@ async function disegnaSparse(giro, g, Wp, Hp) {
       return { img, E: { x0: 0, y0: 0 }, cella: { x0: 0, y0: 0, x1: c.width, y1: c.height }, tela: c };
     });
     accordaColori(dati);
-    for (const d of dati) d.tela.getContext('2d').putImageData(d.img, 0, 0);
+    for (const d of dati) { tingi(d.img.data, fiamma.opzioni.atmosfera); d.tela.getContext('2d').putImageData(d.img, 0, 0); }
   }
   disegna(finali);
+  fiamma.stampa = pezzi.map((p) => ({ id: p.id, px: fotoDi(p.id).w * p.finestra.w, frazione: p.w / A }));
   foglio.dataset.pezzi = JSON.stringify(pezzi.map((p) => ({ id: p.id, ruolo: p.ruolo, gradi: +(p.angolo * 180 / Math.PI).toFixed(2), ...riquadro(angoliPezzo(p)) })));
   delete foglio.dataset.cuciture;
   foglio.dataset.ms = Math.round(performance.now() - inizio);
   foglio.dataset.pronto = giro;
+  dopoIlDisegno();
+}
+
+// L'atmosfera su una tela già disegnata
+function tingiTela(g, w, h) {
+  if (fiamma.opzioni.atmosfera === 'naturali' || !w || !h) return;
+  const d = g.getImageData(0, 0, w, h);
+  tingi(d.data, fiamma.opzioni.atmosfera);
+  g.putImageData(d, 0, 0);
 }
 
 // ---- La nuvoletta col perché
@@ -3086,6 +3336,199 @@ new ResizeObserver(() => {
   clearTimeout(attesaFoglio);
   attesaFoglio = setTimeout(() => { nascondiNuvola(); disegnaFoglio(); }, 120);
 }).observe(banco);
+
+// ---- 96-opzioni.js
+// Le opzioni (tappa 10): formato, quante foto, atmosfera, sfondo, ordine.
+// Un pannello accanto al foglio. Ogni cambiamento ridisegna subito il collage, senza la fenice.
+// L'app ricorda le scelte finché resta aperta; il progetto «Phoenix» le salverà (tappa 11).
+const pannelloOpzioni = document.getElementById('opzioni');
+const tastoOpzioni = document.getElementById('cmd-opzioni');
+const sceltaFormato = document.getElementById('op-formato');
+const sceltaQuante = document.getElementById('op-quante');
+const sceltaAtmosfera = document.getElementById('op-atmosfera');
+const campoLarghezza = document.getElementById('op-larghezza');
+const campoAltezza = document.getElementById('op-altezza');
+const campoDpi = document.getElementById('op-dpi');
+const campoColore = document.getElementById('op-colore');
+const gruppoSfondo = document.getElementById('op-sfondo');
+const avvisoStampa = document.getElementById('op-avviso');
+const tastoMisuraAdatta = document.getElementById('cmd-misura-adatta');
+
+function apriOpzioni(aperto) {
+  pannelloOpzioni.hidden = !aperto;
+  tastoOpzioni.setAttribute('aria-expanded', String(aperto));
+}
+tastoOpzioni.addEventListener('click', () => apriOpzioni(pannelloOpzioni.hidden));
+document.getElementById('cmd-chiudi-opzioni').addEventListener('click', () => { apriOpzioni(false); tastoOpzioni.focus(); });
+pannelloOpzioni.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  e.preventDefault();
+  apriOpzioni(false);
+  tastoOpzioni.focus();
+});
+
+// Mostra nel pannello ciò che vale per il formato scelto
+function mostraFormato() {
+  const o = fiamma.opzioni, f = FORMATI[o.formato];
+  sceltaFormato.value = o.formato;
+  document.getElementById('op-verso').disabled = o.formato === '1:1' || o.formato === 'libera';
+  for (const r of document.querySelectorAll('input[name="op-verso"]')) r.checked = (r.value === 'verticale') === o.verticale;
+  document.getElementById('op-libera').hidden = o.formato !== 'libera';
+  document.getElementById('op-stampa').hidden = !f.cm;
+  campoLarghezza.value = o.libera[0]; campoAltezza.value = o.libera[1];
+}
+function mostraSfondo() {
+  const morbido = fiamma.stile === 'morbido';
+  gruppoSfondo.disabled = morbido;
+  document.getElementById('op-sfondo-nota').hidden = !morbido;
+}
+
+// Cambiare il formato, il numero di foto o l'ordine ricompone il collage con lo stesso seme
+function ricomponi(frase) {
+  if (!fiamma.collage) return;
+  nascondiNuvola();
+  componiFiamma({ nuova: false });
+  if (frase) annuncia(frase);
+}
+function cambiaFormato(nuove) {
+  Object.assign(fiamma.opzioni, nuove);
+  mostraFormato();
+  ricomponi(`Formato ${parlaMisura(fiamma.opzioni)}.`);
+}
+sceltaFormato.addEventListener('change', () => cambiaFormato({ formato: sceltaFormato.value }));
+for (const r of document.querySelectorAll('input[name="op-verso"]')) {
+  r.addEventListener('change', () => { if (r.checked) cambiaFormato({ verticale: r.value === 'verticale' }); });
+}
+for (const campo of [campoLarghezza, campoAltezza]) {
+  campo.addEventListener('change', () => {
+    const l = latiDelFoglio({ formato: 'libera', libera: [campoLarghezza.value, campoAltezza.value] });
+    cambiaFormato({ libera: [l.w, l.h] });
+  });
+}
+campoDpi.addEventListener('change', () => {
+  fiamma.opzioni.dpi = Math.min(1200, Math.max(72, Math.round(Number(campoDpi.value) || 300)));
+  campoDpi.value = fiamma.opzioni.dpi;
+  dopoIlDisegno();
+});
+
+// Quante foto: «tutte», o un numero da 2 a quelle accese meno una
+function aggiornaQuante(n) {
+  const vale = fiamma.opzioni.quante && fiamma.opzioni.quante < n ? fiamma.opzioni.quante : 0;
+  fiamma.opzioni.quante = vale;
+  const voci = [new Option(`Tutte (${n})`, '0')];
+  for (let k = n - 1; k >= 2; k--) voci.push(new Option(`${k} foto`, String(k)));
+  sceltaQuante.replaceChildren(...voci);
+  sceltaQuante.value = String(vale);
+}
+sceltaQuante.addEventListener('change', () => {
+  fiamma.opzioni.quante = Number(sceltaQuante.value);
+  ricomponi(fiamma.opzioni.quante ? `${fiamma.opzioni.quante} foto: le più forti, con la protagonista.` : 'Tutte le foto accese.');
+});
+
+for (const r of document.querySelectorAll('input[name="op-ordine"]')) {
+  r.addEventListener('change', () => {
+    if (!r.checked) return;
+    fiamma.opzioni.ordine = r.value;
+    ricomponi(r.value === 'tempo' ? 'Le foto seguono il tempo, da sinistra a destra.' : 'Le foto stanno dove il racconto le vuole.');
+  });
+}
+
+// L'atmosfera e lo sfondo cambiano solo il disegno
+sceltaAtmosfera.addEventListener('change', () => {
+  fiamma.opzioni.atmosfera = sceltaAtmosfera.value;
+  annuncia(`${ATMOSFERE[fiamma.opzioni.atmosfera]}.`);
+  if (fiamma.collage) disegnaFoglio();
+});
+const nomiSfondo = { foto: 'Lo sfondo è preso dalle foto.', colore: 'Lo sfondo è un colore.', carta: 'Lo sfondo è una carta.' };
+for (const r of document.querySelectorAll('input[name="op-sfondo"]')) {
+  r.addEventListener('change', () => {
+    if (!r.checked) return;
+    fiamma.opzioni.sfondo = r.value;
+    annuncia(nomiSfondo[r.value]);
+    if (fiamma.collage) disegnaFoglio();
+  });
+}
+campoColore.addEventListener('input', () => {
+  fiamma.opzioni.colore = campoColore.value;
+  if (fiamma.opzioni.sfondo !== 'colore') {
+    fiamma.opzioni.sfondo = 'colore';
+    document.querySelector('input[name="op-sfondo"][value="colore"]').checked = true;
+  }
+  clearTimeout(attesaColore);
+  attesaColore = setTimeout(() => { if (fiamma.collage) disegnaFoglio(); }, 80);
+});
+let attesaColore = 0;
+for (const scelta of document.querySelectorAll('input[name="stile"]')) scelta.addEventListener('change', mostraSfondo);
+
+// Una carta disegnata dall'app: fondo chiaro, grana fine, qualche fibra, i bordi appena più scuri
+let cartaFatta = { chiave: '', tela: null };
+function cartaDiFondo(W, H, seme) {
+  const chiave = `${W}x${H}`;
+  if (cartaFatta.chiave === chiave) return cartaFatta.tela;
+  const caso = generatore(seme ^ 0x5eed);
+  const tela = new OffscreenCanvas(W, H), g = tela.getContext('2d');
+  g.fillStyle = '#ece3d2'; g.fillRect(0, 0, W, H);
+  // la grana: macchie piccolissime, a metà misura, poi ingrandite con dolcezza
+  const gw = Math.max(1, Math.round(W / 3)), gh = Math.max(1, Math.round(H / 3));
+  const grana = new OffscreenCanvas(gw, gh), gg = grana.getContext('2d');
+  const d = gg.createImageData(gw, gh);
+  for (let i = 0; i < d.data.length; i += 4) {
+    const v = (caso() - 0.5) * 22;
+    d.data[i] = 120 + v; d.data[i + 1] = 108 + v; d.data[i + 2] = 92 + v; d.data[i + 3] = 26;
+  }
+  gg.putImageData(d, 0, 0);
+  g.imageSmoothingEnabled = true;
+  g.drawImage(grana, 0, 0, W, H);
+  // le fibre
+  const u = Math.min(W, H);
+  for (let k = 0; k < 420; k++) {
+    const x = caso() * W, y = caso() * H, a = caso() * Math.PI, l = u * (0.004 + caso() * 0.018);
+    g.strokeStyle = caso() < 0.5 ? 'rgba(120, 100, 80, 0.10)' : 'rgba(255, 252, 245, 0.22)';
+    g.lineWidth = Math.max(0.5, u * 0.0012);
+    g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a + 0.4) * l / 2, y + Math.sin(a + 0.4) * l / 2, x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+  }
+  const bordo = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.hypot(W, H) * 0.6);
+  bordo.addColorStop(0, 'rgba(90, 70, 50, 0)'); bordo.addColorStop(1, 'rgba(90, 70, 50, 0.16)');
+  g.fillStyle = bordo; g.fillRect(0, 0, W, H);
+  cartaFatta = { chiave, tela };
+  return tela;
+}
+
+// Dopo ogni disegno: per la stampa, ogni foto basta? Se no, lo si dice con calma, e si propone una misura.
+let ultimoAvviso = '';
+let misuraProposta = null;
+function dopoIlDisegno() {
+  const o = fiamma.opzioni, l = latiDelFoglio(o);
+  const esito = l.cm && fiamma.stampa.length ? controllaStampa(fiamma.stampa, { larghezzaCm: l.w, dpi: o.dpi }) : null;
+  if (!esito || !esito.deboli.length) {
+    avvisoStampa.hidden = true; misuraProposta = null; ultimoAvviso = '';
+    foglio.dataset.stampa = esito ? `ok ${esito.minimo}` : 'schermo';
+    return;
+  }
+  const nomeDi = (id) => nomeSenzaEstensione(fiamma.braci.find((b) => b.foto.id === id).foto);
+  const peggiore = esito.deboli[0];
+  const dove = parlaMisura(o);
+  const testa = esito.deboli.length === 1
+    ? `«${nomeDi(peggiore.id)}» è troppo piccola per una buona stampa ${o.formato === 'libera' ? `di ${dove}` : `in ${dove}`}: darebbe ${peggiore.dpi} punti per pollice.`
+    : `${esito.deboli.length} foto sono troppo piccole per una buona stampa ${o.formato === 'libera' ? `di ${dove}` : `in ${dove}`}. La più piccola, «${nomeDi(peggiore.id)}», darebbe ${peggiore.dpi} punti per pollice.`;
+  misuraProposta = misuraAdatta(o, esito.scala);
+  const proposta = parlaMisura(misuraProposta);
+  document.getElementById('op-avviso-testo').textContent = `${testa} Con ${proposta} si stampano bene.`;
+  tastoMisuraAdatta.textContent = `Usa ${proposta}`;
+  avvisoStampa.hidden = false;
+  foglio.dataset.stampa = `deboli ${esito.deboli.length} ${esito.minimo}`;
+  const chiave = `${dove}|${o.dpi}|${esito.deboli.length}|${peggiore.id}`;
+  if (chiave !== ultimoAvviso) { ultimoAvviso = chiave; annuncia(`${testa} Con ${proposta} si stampano bene.`); }
+}
+tastoMisuraAdatta.addEventListener('click', () => {
+  if (!misuraProposta) return;
+  const nuova = misuraProposta;
+  cambiaFormato({ formato: nuova.formato, verticale: nuova.verticale, libera: nuova.libera });
+  sceltaFormato.focus();
+});
+
+mostraFormato();
+mostraSfondo();
 
 // ---- 97-fenice.js
 // La fenice (tappa 9): mentre il collage si forma, le braci girano in un vortice, la fenice sale

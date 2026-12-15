@@ -44,7 +44,13 @@ Per aprire l'app sul proprio computer, su http://127.0.0.1:8080/ :
 node strumenti/servi.mjs
 ```
 
-Le prove automatiche si chiamano `strumenti/prova-*.mjs` e girano in Chromium con Playwright:
+Le prove automatiche si chiamano `strumenti/prova-*.mjs` e girano in Chromium con Playwright. Tutte insieme, con il bilancio alla fine:
+
+```bash
+node strumenti/prova-tutte.mjs
+```
+
+Prima controlla che `index.html` e `sw.js` siano aggiornati. Il racconto di ogni prova resta in `strumenti/esiti/`, che non entra nel repository. Una alla volta:
 
 ```bash
 node strumenti/prova-fondamenta.mjs
@@ -60,6 +66,7 @@ node strumenti/prova-opzioni.mjs
 node strumenti/prova-progetto.mjs
 node strumenti/prova-portatile.mjs
 node strumenti/prova-esporta.mjs
+node strumenti/prova-percorso.mjs
 ```
 
 Le foto di prova sono disegnate dal codice in `strumenti/foto-prova.mjs`: quindici foto in tre giornate, di forme diverse, con la data di scatto scritta dentro come fa una fotocamera, più due foto quasi uguali e una mossa. `scriviFoto` scrive un elenco qualsiasi, anche foto senza data o in PNG. Mai foto vere di persone.
@@ -131,3 +138,9 @@ Lo schermo e l'esportazione usano lo stesso disegno: `dipingiMorbido` in `95-fia
 `src/js/57-stampa.js` fa i calcoli: la misura in punti, il posto del foglio, dell'abbondanza, dell'immagine e dei segni nel PDF, e il PDF stesso, scritto a mano, con un'immagine JPEG. Scrive anche i punti per pollice nel blocco JFIF del JPEG e in un pezzo pHYs del PNG. Per l'abbondanza l'immagine si allarga ripetendo l'ultima riga di punti di ogni lato, così il foglio tagliato mostra esattamente il collage.
 
 `prova-esporta.mjs` prova prima i calcoli da soli, poi esporta dall'app e confronta ogni file, rimpicciolito, con il foglio sullo schermo.
+
+## Il percorso con la tastiera
+
+`prova-percorso.mjs` fa tutto il percorso premendo solo i tasti: apre la cartella, sceglie le costellazioni e una stella, spegne una brace e ne fa protagonista un'altra con P, cambia stile e formato, esporta, salva con Ctrl+S, apre «Informazioni» e riapre il progetto. Spegne la rete dopo la prima visita e chiede meno movimento, quindi la fenice non vola. A ogni Tab controlla che il fuoco si veda; alla fine prova una finestra piccola, come con l'ingrandimento al 200%.
+
+Se c'è `axe-core`, la prova controlla con lui l'accessibilità di otto schermate. Si indica con la variabile `AXE_CORE`, che porta al file `axe.min.js`; senza, quei controlli si saltano e la prova lo dice.

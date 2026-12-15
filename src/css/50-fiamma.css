@@ -69,10 +69,6 @@
 #op-sfondo:disabled label { opacity: .55; cursor: default; }
 .opzione-avviso { margin-top: .7rem; padding: .6rem .75rem; border: 1px solid rgba(255, 106, 42, .7); border-radius: 10px; background: #27150e; }
 .opzione-avviso p { margin: 0 0 .5rem; font-size: .92rem; line-height: 1.4; }
-@media (max-width: 760px) {
-  .tavolo { flex-direction: column; }
-  .opzioni { width: auto; max-height: 48%; border-left: 0; border-top: 1px solid rgba(255, 198, 90, .25); }
-}
 
 /* Il progetto (tappa 11): la scheda che propone di riaprirlo */
 .scheda .progetti { list-style: none; margin: 1.1rem 0; padding: 0; display: grid; gap: .8rem; }
@@ -98,3 +94,13 @@
 .esporta-gruppo label { display: inline-flex; align-items: center; gap: .35rem; }
 .esporta-gruppo:disabled, .esporta-gruppo label:has(input:disabled) { opacity: .6; }
 .esporta-gruppo select { font: inherit; }
+
+/* Finestre piccole, o ingrandite: la pagina scorre, e le braci e il foglio tengono il loro spazio */
+@media (max-width: 760px), (max-height: 620px) {
+  .cenere, .fiamma { overflow-y: auto; padding-bottom: 4.5rem; } /* l'ultima riga non resta sotto «Informazioni» */
+  .cenere > :not(.carbone), .fiamma > :not(.nuvola) { flex: none; }
+  .focolare { height: max(16rem, 70vh); }
+  .tavolo { flex-direction: column; }
+  .tavolo > .banco { flex: none; height: max(16rem, 72vh); }
+  .opzioni { width: auto; max-height: none; overflow: visible; border-left: 0; border-top: 1px solid rgba(255, 198, 90, .25); }
+}

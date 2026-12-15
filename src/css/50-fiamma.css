@@ -88,3 +88,13 @@
 }
 .conferma[hidden] { display: none; }
 .conferma p { flex: 1 1 20rem; margin: 0; color: var(--pergamena); font-size: .95rem; }
+
+.esporta-gruppo {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem;
+  margin: 0; padding: .4rem .8rem .5rem; border: 1px solid rgba(255, 198, 90, .3); border-radius: 10px;
+  color: var(--pergamena); font-size: .95rem;
+}
+.esporta-gruppo legend { padding: 0 .3rem; color: var(--pergamena); }
+.esporta-gruppo label { display: inline-flex; align-items: center; gap: .35rem; }
+.esporta-gruppo:disabled, .esporta-gruppo label:has(input:disabled) { opacity: .6; }
+.esporta-gruppo select { font: inherit; }

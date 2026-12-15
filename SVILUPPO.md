@@ -54,6 +54,7 @@ node strumenti/prova-occhio.mjs
 node strumenti/prova-gerarchia.mjs
 node strumenti/prova-disposizione.mjs
 node strumenti/prova-morbido.mjs
+node strumenti/prova-sparse.mjs
 ```
 
 Le foto di prova sono disegnate dal codice in `strumenti/foto-prova.mjs`: quindici foto in tre giornate, di forme diverse, con la data di scatto scritta dentro come fa una fotocamera, più due foto quasi uguali e una mossa. `scriviFoto` scrive un elenco qualsiasi, anche foto senza data o in PNG. Mai foto vere di persone.
@@ -83,5 +84,11 @@ Quando l'occhio finisce, l'app spegne le foto mosse e i doppioni meno nitidi, ma
 `src/js/92-fusione.js` lavora sui punti delle immagini, senza la pagina. Ogni foto si allunga sotto le vicine di una striscia larga il 4% del lato corto del foglio; se la foto non ha abbastanza bordo, si ingrandisce al massimo di un quarto, senza perdere la parte importante. Per ogni coppia di foto vicine, la cucitura si cerca riga per riga (programmazione dinamica): costa poco dove le due foto hanno colori e contorni simili, non può entrare nelle parti importanti e torna sul taglio vicino agli incroci. Poi le due foto si dividono in basse frequenze (sfocate) e dettagli: le prime si fondono in una fascia larga, che si stringe fra foto molto diverse, i secondi in una fascia di tre punti. L'accordo dei colori sposta un poco la tinta media di ogni foto verso quella di tutte, senza toccare la luce.
 
 `src/js/95-fiamma.js` prepara le immagini allungate e mette sul foglio il risultato. `prova-morbido.mjs` prova le cuciture su immagini fatte apposta e poi lo stile nell'app.
+
+## Carta e istantanee
+
+`src/js/93-sparse.js` calcola dove va ogni foto appoggiata, partendo dalla sua casella della disposizione. Carta: la foto un poco più piccola della casella, quasi dritta, qualche bordo sopra l'altro. Istantanee: una foto quasi quadrata con la cornice bianca, più ruotata e più spostata, tanto meno quanto più conta. Il coro si disegna per primo, la protagonista per ultima. Nessuna foto può coprire la parte importante di una foto sotto: si controlla con i poligoni ruotati e, se serve, la foto di sopra si stringe, si raddrizza e torna verso il suo posto; nei casi rari che restano, ogni foto torna dentro la sua casella. Lo sfondo è fatto con le foto stesse, ridotte a pochi punti e poi ingrandite, quindi molto sfocate, e un po' scurite.
+
+`prova-sparse.mjs` prova il metodo con tante raccolte inventate e poi la scelta dello stile nell'app.
 
 Serve solo Node per montare. Per icone e prove servono Playwright e Chromium.

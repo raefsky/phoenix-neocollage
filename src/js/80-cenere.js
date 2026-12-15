@@ -383,6 +383,7 @@ function avviaOcchio() {
   };
   cenere.riassunto = '';
   cenere.occhioAssente = false;
+  let concluso = false; // l'occhio conclude una volta sola, anche quando ricorda tutte le foto
   occhioStato.textContent = 'L\'occhio si prepara a guardare le braci…';
   guardaFotoConOcchio(elenco, (foto, r) => {
     const b = cenere.braci.find((k) => k.foto === foto);
@@ -394,15 +395,17 @@ function avviaOcchio() {
     aggiorna();
     const prossima = cenere.braci.find((k) => sguardoDi(k.foto) === undefined && !k.sguardoFallito);
     prossima?.tasto?.classList.add('guardata');
-    if (fatte() === cenere.braci.length) {
+    if (!concluso && fatte() === cenere.braci.length) {
+      concluso = true;
       const riassunto = concludiOcchio();
       for (const k of cenere.braci) { segnaBrace(k); mostraSguardoBrace(k); }
       posizionaBraci();
       aggiornaMisura(false);
       cenere.riassunto = riassunto;
       aggiorna();
-      annuncia(`L'occhio ha guardato tutte le braci. ${riassunto}`);
+      // se la fiamma aspettava l'occhio, sarà lei a parlare
       if (fiamma.inAttesa && !sezioneCenere.hidden) accendiFiamma();
+      else annuncia(`L'occhio ha guardato tutte le braci. ${riassunto}`);
     }
   }).then((partito) => {
     if (partito === false) {

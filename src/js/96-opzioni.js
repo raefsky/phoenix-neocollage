@@ -187,5 +187,16 @@ tastoMisuraAdatta.addEventListener('click', () => {
   sceltaFormato.focus();
 });
 
-mostraFormato();
-mostraSfondo();
+// Tutto il pannello come dicono le opzioni: serve quando si riapre un progetto
+function mostraOpzioni() {
+  const o = fiamma.opzioni;
+  mostraFormato();
+  mostraSfondo();
+  campoDpi.value = o.dpi;
+  sceltaAtmosfera.value = o.atmosfera;
+  campoColore.value = o.colore;
+  for (const r of document.querySelectorAll('input[name="op-sfondo"]')) r.checked = r.value === o.sfondo;
+  for (const r of document.querySelectorAll('input[name="op-ordine"]')) r.checked = r.value === o.ordine;
+}
+
+mostraOpzioni();

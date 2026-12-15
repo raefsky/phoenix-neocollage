@@ -13,7 +13,7 @@ const anteprimaFoto = document.getElementById('anteprima-foto');
 const anteprimaNome = document.getElementById('anteprima-nome');
 const annuncio = document.getElementById('annuncio');
 
-const cielo = { costellazioni: [], foto: [], scelte: new Set(), nomeCartella: '' };
+const cielo = { costellazioni: [], foto: [], scelte: new Set(), nomeCartella: '', cartella: null };
 
 const annuncia = (testo) => { annuncio.textContent = ''; setTimeout(() => { annuncio.textContent = testo; }, 30); };
 const foto1 = (n, una, tante) => (n === 1 ? una : tante.replace('#', n));
@@ -48,9 +48,13 @@ async function apriCartella() {
   for (const f of cielo.foto) URL.revokeObjectURL(f.miniatura);
   cielo.foto = foto;
   cielo.nomeCartella = scelta.nome;
+  cielo.cartella = scelta.cartella;
   cielo.costellazioni = raccogliCostellazioni(foto);
   cielo.scelte = new Set();
+  nuovaCartellaPerIlProgetto();
   mostraCielo(scartati);
+  // Se nella cartella c'è un progetto, l'app chiede se riaprirlo (tappa 11)
+  if (scelta.progetti?.length) offriProgetti(scelta.progetti);
 }
 
 function mostraSoglia(nota) {

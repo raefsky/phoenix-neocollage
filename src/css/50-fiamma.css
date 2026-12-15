@@ -73,3 +73,9 @@
   .tavolo { flex-direction: column; }
   .opzioni { width: auto; max-height: 48%; border-left: 0; border-top: 1px solid rgba(255, 198, 90, .25); }
 }
+
+/* Il progetto (tappa 11): la scheda che propone di riaprirlo */
+.scheda .progetti { list-style: none; margin: 1.1rem 0; padding: 0; display: grid; gap: .8rem; }
+.progetti li { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; }
+.progetto-detto { color: var(--cenere); font-size: .95rem; }
+#scheda-progetti > .tasto { margin-top: .4rem; }

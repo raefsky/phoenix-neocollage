@@ -151,6 +151,7 @@
     <button type="button" class="tasto" id="cmd-opzioni" aria-expanded="false" aria-controls="opzioni">Opzioni</button>
     <button type="button" class="tasto interruttore" id="cmd-accordo" aria-pressed="false">Accorda i colori</button>
     <button type="button" class="tasto interruttore" id="cmd-effetti" aria-pressed="true">Effetti</button>
+    <button type="button" class="tasto" id="cmd-salva" aria-keyshortcuts="Control+S">Salva il progetto</button>
     <button type="button" class="tasto" id="cmd-torna-cenere">Torna alla cenere</button>
     <button type="button" class="tasto-pieno" id="cmd-altra-fiamma">Un'altra fiamma</button>
   </div>
@@ -166,6 +167,13 @@
 <footer class="piede">
   <button type="button" class="tasto-info" id="cmd-info">Informazioni</button>
 </footer>
+
+<dialog class="scheda" id="scheda-progetti" aria-labelledby="titolo-progetti" aria-describedby="progetti-frase">
+  <h2 id="titolo-progetti">In questa cartella c'è un progetto</h2>
+  <p id="progetti-frase">Lo riapro? Ritroverai lo stesso collage.</p>
+  <ul class="progetti" id="elenco-progetti"></ul>
+  <button type="button" class="tasto" id="cmd-da-capo">No, comincio da capo</button>
+</dialog>
 
 <dialog class="scheda" id="scheda-info" aria-labelledby="titolo-info">
   <h2 id="titolo-info">Phoenix NeoCollage</h2>

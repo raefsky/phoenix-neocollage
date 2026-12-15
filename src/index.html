@@ -71,12 +71,73 @@
     <h1 class="testata-titolo" id="titolo-fiamma" tabindex="-1">La fiamma</h1>
     <p class="testata-conto" id="fiamma-guida">Passa sopra a una foto per sapere perché sta lì.</p>
   </header>
+  <div class="tavolo">
   <div class="banco" id="banco">
     <div class="foglio" id="foglio">
       <canvas class="foglio-tela" id="foglio-tela" aria-hidden="true"></canvas>
       <ul class="tessere" id="tessere" aria-label="Il collage"></ul>
       <canvas class="foglio-fuoco" id="foglio-fuoco" hidden aria-hidden="true"></canvas>
     </div>
+  </div>
+  <aside class="opzioni" id="opzioni" aria-labelledby="titolo-opzioni" hidden>
+    <h2 class="opzioni-titolo" id="titolo-opzioni">Opzioni</h2>
+    <div class="opzione">
+      <label for="op-formato">Formato</label>
+      <select id="op-formato">
+        <option value="1:1">1:1, quadrato</option>
+        <option value="4:5">4:5</option>
+        <option value="3:2" selected>3:2</option>
+        <option value="4:3">4:3</option>
+        <option value="16:9">16:9</option>
+        <option value="A4">A4, per la stampa</option>
+        <option value="A3">A3, per la stampa</option>
+        <option value="libera">Misura libera, per la stampa</option>
+      </select>
+      <fieldset class="opzione-scelte" id="op-verso">
+        <legend>Verso</legend>
+        <label><input type="radio" name="op-verso" value="orizzontale" checked> Orizzontale</label>
+        <label><input type="radio" name="op-verso" value="verticale"> Verticale</label>
+      </fieldset>
+      <div class="opzione-coppia" id="op-libera" hidden>
+        <label>Larghezza in cm <input type="number" id="op-larghezza" min="5" max="200" step="0.5" value="30"></label>
+        <label>Altezza in cm <input type="number" id="op-altezza" min="5" max="200" step="0.5" value="20"></label>
+      </div>
+      <div class="opzione-coppia" id="op-stampa" hidden>
+        <label>Punti per pollice <input type="number" id="op-dpi" min="72" max="1200" step="1" value="300"></label>
+      </div>
+      <div class="opzione-avviso" id="op-avviso" hidden>
+        <p id="op-avviso-testo"></p>
+        <button type="button" class="tasto" id="cmd-misura-adatta"></button>
+      </div>
+    </div>
+    <div class="opzione">
+      <label for="op-quante">Quante foto</label>
+      <select id="op-quante"><option value="0">Tutte</option></select>
+    </div>
+    <div class="opzione">
+      <label for="op-atmosfera">Atmosfera</label>
+      <select id="op-atmosfera">
+        <option value="naturali" selected>Colori naturali</option>
+        <option value="caldi">Colori caldi</option>
+        <option value="freddi">Colori freddi</option>
+        <option value="bn">Bianco e nero</option>
+      </select>
+    </div>
+    <fieldset class="opzione opzione-scelte" id="op-sfondo">
+      <legend>Sfondo</legend>
+      <p class="opzione-nota" id="op-sfondo-nota">Lo sfondo si vede con carta e istantanee.</p>
+      <label><input type="radio" name="op-sfondo" value="foto" checked> Preso dalle foto</label>
+      <label><input type="radio" name="op-sfondo" value="colore"> Un colore</label>
+      <label class="opzione-colore"><input type="color" id="op-colore" value="#e8dfcf" aria-label="Il colore dello sfondo"></label>
+      <label><input type="radio" name="op-sfondo" value="carta"> Una carta</label>
+    </fieldset>
+    <fieldset class="opzione opzione-scelte" id="op-ordine">
+      <legend>Ordine</legend>
+      <label><input type="radio" name="op-ordine" value="libero" checked> Libero</label>
+      <label><input type="radio" name="op-ordine" value="tempo"> Seguendo il tempo, da sinistra a destra</label>
+    </fieldset>
+    <button type="button" class="tasto" id="cmd-chiudi-opzioni">Chiudi le opzioni</button>
+  </aside>
   </div>
   <p class="nuvola" id="nuvola" hidden aria-hidden="true"></p>
   <div class="scelta fiamma-piede">
@@ -87,6 +148,7 @@
       <label><input type="radio" name="stile" value="carta"><span>Carta</span></label>
       <label><input type="radio" name="stile" value="istantanee"><span>Istantanee</span></label>
     </fieldset>
+    <button type="button" class="tasto" id="cmd-opzioni" aria-expanded="false" aria-controls="opzioni">Opzioni</button>
     <button type="button" class="tasto interruttore" id="cmd-accordo" aria-pressed="false">Accorda i colori</button>
     <button type="button" class="tasto interruttore" id="cmd-effetti" aria-pressed="true">Effetti</button>
     <button type="button" class="tasto" id="cmd-torna-cenere">Torna alla cenere</button>

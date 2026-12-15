@@ -1,7 +1,7 @@
 // La fiamma (tappa 6): le braci accese diventano un collage sul foglio.
 // Tre stili: morbido (tappa 7), con le foto fuse lungo cuciture che seguono le loro forme;
 // carta e istantanee (tappa 8), con le foto appoggiate sul foglio.
-// Il vortice e la fenice arrivano con le prossime tappe.
+// La fenice è in 97-fenice.js (tappa 9), le opzioni in 96-opzioni.js (tappa 10).
 // Passando sopra a una foto (o con la tastiera) si legge perché sta lì.
 const sezioneFiamma = document.getElementById('fiamma');
 const banco = document.getElementById('banco');
@@ -10,9 +10,13 @@ const foglioTela = document.getElementById('foglio-tela');
 const elencoTessere = document.getElementById('tessere');
 const nuvola = document.getElementById('nuvola');
 const fiammaStato = document.getElementById('fiamma-stato');
-const PROPORZIONE_FOGLIO = 3 / 2;
-
-const fiamma = { collage: null, elementi: [], braci: [], immagini: new Map(), giro: 0, inAttesa: false, accordo: false, cuciture: [], stile: 'morbido', pezzi: [] };
+const fiamma = {
+  collage: null, elementi: [], braci: [], immagini: new Map(), giro: 0, inAttesa: false, accordo: false, cuciture: [], stile: 'morbido', pezzi: [],
+  // le opzioni (tappa 10): restano finché l'app è aperta
+  opzioni: { formato: '3:2', verticale: false, libera: [30, 20], dpi: 300, quante: 0, atmosfera: 'naturali', sfondo: 'foto', colore: '#e8dfcf', ordine: 'libero' },
+  stampa: [],
+};
+const proporzioneFoglio = () => proporzioneDi(fiamma.opzioni);
 
 const occhioFinito = () => cenere.occhioAssente || cenere.braci.every((b) => sguardoDi(b.foto) !== undefined || b.sguardoFallito);
 
@@ -32,7 +36,7 @@ function elementoDi(b, mediana, protagonista) {
     id: f.id, w: f.w, h: f.h,
     ruolo: b === protagonista ? 'protagonista' : b.ruolo === 'comprimaria' ? 'comprimaria' : 'coro',
     parte: r?.parte || null, parteForte: forte, sguardo,
-    giorno: chiaveGiorno(f.data), colore: f.colore, ricchezza,
+    giorno: chiaveGiorno(f.data), colore: f.colore, ricchezza, tempo: f.data?.getTime?.() ?? 0,
   };
 }
 
@@ -57,26 +61,38 @@ function accendiFiamma() {
   document.getElementById('titolo-fiamma').focus({ preventScroll: true });
 }
 
-function componiFiamma() {
-  const accese = cenere.braci.filter((b) => b.accesa);
-  const nitide = accese.map((b) => sguardoDi(b.foto)?.nitidezza).filter((v) => v !== undefined).sort((a, b) => a - b);
+// nuova: un collage nuovo, con la fenice e l'annuncio. Altrimenti si ricompone lo stesso seme
+// con le opzioni cambiate, in silenzio.
+function componiFiamma({ nuova = true } = {}) {
+  const tutte = cenere.braci.filter((b) => b.accesa);
+  const nitide = tutte.map((b) => sguardoDi(b.foto)?.nitidezza).filter((v) => v !== undefined).sort((a, b) => a - b);
   const mediana = nitide.length ? nitide[Math.floor(nitide.length / 2)] : 1;
-  const protagonista = accese.find((b) => b.ruolo === 'protagonista') || accese.find((b) => b.foto.id === cenere.protagonista) || accese[0];
+  const protagonista = tutte.find((b) => b.ruolo === 'protagonista') || tutte.find((b) => b.foto.id === cenere.protagonista) || tutte[0];
+  // quante foto: la protagonista sempre, poi le più forti
+  const scelte = scegliFoto(tutte.map((b) => ({ id: b.foto.id, punti: b.valutazione?.punti, tempo: b.foto.data?.getTime?.(), protagonista: b === protagonista })), fiamma.opzioni.quante);
+  const ruoli = new Map(scelte.map((x) => [x.id, x.ruolo]));
+  const accese = tutte.filter((b) => ruoli.has(b.foto.id));
   fiamma.braci = accese;
-  fiamma.elementi = accese.map((b) => elementoDi(b, mediana, protagonista));
+  fiamma.elementi = accese.map((b) => ({ ...elementoDi(b, mediana, protagonista), ruolo: ruoli.get(b.foto.id) }));
+  const regole = { proporzione: proporzioneFoglio(), ordine: fiamma.opzioni.ordine };
   // «Un'altra fiamma» deve dare davvero un altro collage: se un seme ridà lo stesso, se ne prova un altro
   const impronta = (c) => c && JSON.stringify(c.tessere.map((t) => [t.id, t.x.toFixed(3), t.y.toFixed(3)]));
   const prima = impronta(fiamma.collage);
-  for (let prova = 0; prova < 6; prova++) {
-    const seme = (Math.random() * 4294967296) >>> 0;
-    fiamma.collage = componiCollage(fiamma.elementi, { proporzione: PROPORZIONE_FOGLIO, seme });
-    if (impronta(fiamma.collage) !== prima) break;
+  if (!nuova && fiamma.collage) fiamma.collage = componiCollage(fiamma.elementi, { ...regole, seme: fiamma.collage.seme });
+  else {
+    for (let prova = 0; prova < 6; prova++) {
+      const seme = (Math.random() * 4294967296) >>> 0;
+      fiamma.collage = componiCollage(fiamma.elementi, { ...regole, seme });
+      if (impronta(fiamma.collage) !== prima) break;
+    }
   }
   preparaTessere();
   disegnaFoglio();
-  avviaFenice();
   const nome = nomeSenzaEstensione(protagonista.foto);
   fiammaStato.textContent = `Il collage è pronto: ${accese.length} foto, la protagonista è «${nome}». Ogni fiamma è diversa: «Un'altra fiamma» ne prova un'altra.`;
+  aggiornaQuante(tutte.length);
+  if (!nuova) return;
+  avviaFenice();
   annuncia(`Il collage è pronto: ${accese.length} foto. La protagonista è «${nome}».`);
 }
 
@@ -109,7 +125,8 @@ function posizionaTessere(pezzi = null) {
     let r;
     if (pezzi) {
       const k = pezzi.findIndex((p) => p.id === id), q = riquadro(angoliPezzo(pezzi[k]));
-      r = { x: q.x0 / PROPORZIONE_FOGLIO, y: q.y0, w: (q.x1 - q.x0) / PROPORZIONE_FOGLIO, h: q.y1 - q.y0 };
+      const A = proporzioneFoglio();
+      r = { x: q.x0 / A, y: q.y0, w: (q.x1 - q.x0) / A, h: q.y1 - q.y0 };
       li.style.zIndex = k + 1;
     } else {
       r = fiamma.collage.tessere.find((t) => t.id === id);
@@ -150,8 +167,9 @@ function perchePosto(t) {
 // ---- Il disegno del foglio
 function misuraFoglio() {
   const W = banco.clientWidth - 32, H = banco.clientHeight - 32;
-  const w = Math.max(120, Math.min(W, H * PROPORZIONE_FOGLIO));
-  return { w: Math.round(w), h: Math.round(w / PROPORZIONE_FOGLIO) };
+  const A = proporzioneFoglio();
+  const w = Math.max(80, Math.min(W, H * A));
+  return { w: Math.round(w), h: Math.round(w / A) };
 }
 
 // Una foto alla misura che serve: prima la miniatura, poi dal file, ridotta quanto basta
@@ -199,6 +217,7 @@ async function disegnaFoglio() {
     const img = miniature[i], c = celle[i], q = t.taglio;
     if (img) g.drawImage(img, q.x * img.width, q.y * img.height, q.w * img.width, q.h * img.height, c.x0, c.y0, c.x1 - c.x0, c.y1 - c.y0);
   });
+  tingiTela(g, Wp, Hp);
   // Poi lo stile morbido, con le foto lette dal file
   const inizio = performance.now();
   const margine = Math.round(MARGINE_CUCITURA * Math.min(Wp, Hp));
@@ -231,19 +250,22 @@ async function disegnaFoglio() {
   if (fiamma.accordo) accordaColori(pezzi);
   const { data, cuciture } = cuciMorbido({ W: Wp, H: Hp, tessere: pezzi, margine });
   if (giro !== fiamma.giro) return;
-  g.putImageData(new ImageData(data, Wp, Hp), 0, 0);
+  g.putImageData(new ImageData(tingi(data, fiamma.opzioni.atmosfera), Wp, Hp), 0, 0);
   fiamma.cuciture = cuciture;
+  fiamma.stampa = tessere.map((t) => ({ id: t.id, px: fotoDi(t).w * t.taglio.w, frazione: t.w }));
   const punti = cuciture.reduce((a, k) => a + k.d.length, 0), storti = cuciture.reduce((a, k) => a + k.d.filter((v) => v !== 0).length, 0);
   foglio.dataset.cuciture = JSON.stringify({ n: cuciture.length, storte: punti ? +(storti / punti).toFixed(3) : 0 });
   foglio.dataset.ms = Math.round(performance.now() - inizio);
   foglio.dataset.pronto = giro;
+  dopoIlDisegno();
 }
 
 // ---- Carta e istantanee: lo sfondo preso dalle foto, poi le foto appoggiate, con l'ombra
 async function disegnaSparse(giro, g, Wp, Hp) {
   const inizio = performance.now();
   const tessere = fiamma.collage.tessere;
-  const pezzi = disponiSparse(tessere, fiamma.elementi, { stile: fiamma.stile, proporzione: PROPORZIONE_FOGLIO, seme: fiamma.collage.seme });
+  const A = proporzioneFoglio();
+  const pezzi = disponiSparse(tessere, fiamma.elementi, { stile: fiamma.stile, proporzione: A, seme: fiamma.collage.seme });
   fiamma.pezzi = pezzi;
   posizionaTessere(pezzi);
   const fotoDi = (id) => fiamma.braci.find((b) => b.foto.id === id).foto;
@@ -252,24 +274,33 @@ async function disegnaSparse(giro, g, Wp, Hp) {
   if (giro !== fiamma.giro) return;
   const u = Hp;
   // Lo sfondo: le foto stesse, piccolissime e poi ingrandite, quindi molto sfocate, e un po' scurite
-  const piccolo = new OffscreenCanvas(36, 24), pg = piccolo.getContext('2d');
+  const pw = A >= 1 ? 36 : Math.max(8, Math.round(36 * A)), ph = A >= 1 ? Math.max(8, Math.round(36 / A)) : 36;
+  const piccolo = new OffscreenCanvas(pw, ph), pg = piccolo.getContext('2d');
   for (const t of tessere) {
     const img = miniature.get(t.id), q = t.taglio;
-    if (img) pg.drawImage(img, q.x * img.width, q.y * img.height, q.w * img.width, q.h * img.height, t.x * 36, t.y * 24, t.w * 36, t.h * 24);
+    if (img) pg.drawImage(img, q.x * img.width, q.y * img.height, q.w * img.width, q.h * img.height, t.x * pw, t.y * ph, t.w * pw, t.h * ph);
   }
+  tingiTela(pg, pw, ph);
   const medio = new OffscreenCanvas(Math.max(1, Math.round(Wp / 16)), Math.max(1, Math.round(Hp / 16)));
   medio.getContext('2d').drawImage(piccolo, 0, 0, medio.width, medio.height);
-  const tela = (img, p) => {
+  const fondo = fiamma.opzioni.sfondo === 'carta' ? cartaDiFondo(Wp, Hp, fiamma.collage.seme) : null;
+  const tela = (img, p, tinta = true) => {
     const w = Math.max(1, Math.round(p.w * u)), h = Math.max(1, Math.round(p.h * u)), f = p.finestra;
     const c = new OffscreenCanvas(w, h);
     if (img) c.getContext('2d').drawImage(img, f.x * img.width, f.y * img.height, f.w * img.width, f.h * img.height, 0, 0, w, h);
+    if (tinta) tingiTela(c.getContext('2d'), w, h);
     return c;
   };
   const disegna = (foto) => {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-    g.drawImage(medio, 0, 0, Wp, Hp);
-    g.fillStyle = 'rgba(22, 15, 12, 0.5)'; g.fillRect(0, 0, Wp, Hp);
+    // lo sfondo: le foto sfocate e scurite, un colore, o una carta
+    if (fiamma.opzioni.sfondo === 'colore') { g.fillStyle = fiamma.opzioni.colore; g.fillRect(0, 0, Wp, Hp); }
+    else if (fondo) g.drawImage(fondo, 0, 0);
+    else {
+      g.drawImage(medio, 0, 0, Wp, Hp);
+      g.fillStyle = 'rgba(22, 15, 12, 0.5)'; g.fillRect(0, 0, Wp, Hp);
+    }
     for (const p of pezzi) {
       const w = p.w * u, h = p.h * u, c = p.cornice;
       g.save();
@@ -292,7 +323,7 @@ async function disegnaSparse(giro, g, Wp, Hp) {
   for (const p of pezzi) {
     const img = await immagineDi(fotoDi(p.id), (p.w * u) / p.finestra.w);
     if (giro !== fiamma.giro) return;
-    finali.set(p.id, tela(img, p));
+    finali.set(p.id, tela(img, p, !fiamma.accordo));
   }
   if (fiamma.accordo) {
     const dati = pezzi.map((p) => {
@@ -300,13 +331,23 @@ async function disegnaSparse(giro, g, Wp, Hp) {
       return { img, E: { x0: 0, y0: 0 }, cella: { x0: 0, y0: 0, x1: c.width, y1: c.height }, tela: c };
     });
     accordaColori(dati);
-    for (const d of dati) d.tela.getContext('2d').putImageData(d.img, 0, 0);
+    for (const d of dati) { tingi(d.img.data, fiamma.opzioni.atmosfera); d.tela.getContext('2d').putImageData(d.img, 0, 0); }
   }
   disegna(finali);
+  fiamma.stampa = pezzi.map((p) => ({ id: p.id, px: fotoDi(p.id).w * p.finestra.w, frazione: p.w / A }));
   foglio.dataset.pezzi = JSON.stringify(pezzi.map((p) => ({ id: p.id, ruolo: p.ruolo, gradi: +(p.angolo * 180 / Math.PI).toFixed(2), ...riquadro(angoliPezzo(p)) })));
   delete foglio.dataset.cuciture;
   foglio.dataset.ms = Math.round(performance.now() - inizio);
   foglio.dataset.pronto = giro;
+  dopoIlDisegno();
+}
+
+// L'atmosfera su una tela già disegnata
+function tingiTela(g, w, h) {
+  if (fiamma.opzioni.atmosfera === 'naturali' || !w || !h) return;
+  const d = g.getImageData(0, 0, w, h);
+  tingi(d.data, fiamma.opzioni.atmosfera);
+  g.putImageData(d, 0, 0);
 }
 
 // ---- La nuvoletta col perché

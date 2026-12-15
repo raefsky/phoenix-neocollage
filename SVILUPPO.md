@@ -56,6 +56,7 @@ node strumenti/prova-disposizione.mjs
 node strumenti/prova-morbido.mjs
 node strumenti/prova-sparse.mjs
 node strumenti/prova-fenice.mjs
+node strumenti/prova-opzioni.mjs
 ```
 
 Le foto di prova sono disegnate dal codice in `strumenti/foto-prova.mjs`: quindici foto in tre giornate, di forme diverse, con la data di scatto scritta dentro come fa una fotocamera, più due foto quasi uguali e una mossa. `scriviFoto` scrive un elenco qualsiasi, anche foto senza data o in PNG. Mai foto vere di persone.
@@ -99,3 +100,10 @@ Quando l'occhio finisce, l'app spegne le foto mosse e i doppioni meno nitidi, ma
 `prova-fenice.mjs` usa l'orologio della pagina a comando, così i tempi non dipendono dalla macchina. Le altre prove spengono gli effetti, scrivendo `phoenix-effetti` nella memoria del browser.
 
 Serve solo Node per montare. Per icone e prove servono Playwright e Chromium.
+
+## Formati e opzioni
+
+`src/js/94-formati.js` fa i calcoli, senza pagina: le misure dei formati, la scelta delle foto quando se ne vogliono meno, l'atmosfera sui pixel, il controllo della stampa e la misura da proporre. L'ordine «seguendo il tempo» è una regola in più della disposizione (`90-disposizione.js`): costa caro quando una foto più nuova sta a sinistra di una più vecchia, o sopra di lei nella stessa colonna. `src/js/96-opzioni.js` è il pannello: cambiare formato, numero di foto o ordine ricompone il collage con lo stesso seme; atmosfera e sfondo lo ridisegnano soltanto. Sul foglio, `data-stampa` dice se le foto bastano per la stampa.
+
+`prova-opzioni.mjs` prova prima i calcoli da soli, poi il pannello nell'app.
+

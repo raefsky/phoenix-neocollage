@@ -52,6 +52,7 @@ node strumenti/prova-cielo.mjs
 node strumenti/prova-cenere.mjs
 node strumenti/prova-occhio.mjs
 node strumenti/prova-gerarchia.mjs
+node strumenti/prova-disposizione.mjs
 ```
 
 Le foto di prova sono disegnate dal codice in `strumenti/foto-prova.mjs`: quindici foto in tre giornate, di forme diverse, con la data di scatto scritta dentro come fa una fotocamera, più due foto quasi uguali e una mossa. `scriviFoto` scrive un elenco qualsiasi, anche foto senza data o in PNG. Mai foto vere di persone.
@@ -69,5 +70,11 @@ La pagina `prototipi/occhio.html` mette a confronto i due modelli sulle foto di 
 `src/js/85-gerarchia.js` dà a ogni foto guardata un punteggio, partendo da 50: le persone e i volti in primo piano lo alzano, come la nitidezza rispetto alle altre foto, la buona luce e i colori vivi; una foto mossa, scura o doppia lo abbassa. Ogni voce diventa una parola del perché. La foto col punteggio più alto è la protagonista; le comprimarie sono da zero a tre, secondo quante braci sono accese; le altre sono il coro. Prima che l'occhio abbia finito non c'è gerarchia, tranne la protagonista scelta con un doppio clic o col tasto P.
 
 Quando l'occhio finisce, l'app spegne le foto mosse e i doppioni meno nitidi, ma solo la prima volta e solo se nessuno li ha toccati. La grandezza delle braci segue il ruolo, a parità di superficie qualunque sia la forma della foto. `prova-gerarchia.mjs` prova ruoli, grandezze, parole, doppio clic, tasto P e il ritorno alla cenere.
+
+## La disposizione
+
+`src/js/90-disposizione.js` non usa la pagina: riceve le foto con ruolo, parte importante, sguardo, giorno, colore e ricchezza, e torna dove va ognuna. Il foglio si taglia in due, poi ogni parte ancora in due, finché ogni foto ha il suo posto; la superficie di ogni posto viene dal ruolo. Fra i modi di tagliare, una ricerca a piccoli passi tiene quello che costa meno: il costo cresce quando una foto si ritaglia molto, quando si taglia la parte importante (per i volti quasi mai accettato), quando la protagonista è lontana dal punto forte, quando uno sguardo va verso il bordo, quando si toccano giorni diversi, colori lontani o due foto piene di cose, e quando il peso visivo pende da una parte. Ogni seme preferisce un punto forte e pesa le regole un po' a modo suo, così ogni collage nasce diverso; con lo stesso seme torna uguale.
+
+`src/js/95-fiamma.js` disegna il foglio: prima con le miniature, poi con le foto lette dal file alla misura che serve. `prova-disposizione.mjs` prova il metodo da solo, con tante raccolte inventate e tanti semi, e poi la fiamma nell'app.
 
 Serve solo Node per montare. Per icone e prove servono Playwright e Chromium.

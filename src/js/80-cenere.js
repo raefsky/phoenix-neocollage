@@ -27,7 +27,10 @@ function faiCadere() {
   if (cenere.cartella !== cielo.nomeCartella + cielo.foto.length) {
     cenere.spente = new Set(); cenere.toccate = new Set(); cenere.giudicate = new Set(); cenere.protagonista = null;
     cenere.cartella = cielo.nomeCartella + cielo.foto.length;
+    for (const { bitmap } of fiamma.immagini.values()) bitmap.close?.();
+    fiamma.immagini.clear();
   }
+  fiamma.inAttesa = false;
   const scelte = cielo.foto.filter((f) => cielo.scelte.has(f.id)).sort((a, b) => a.data - b.data);
   // Da dove cadono: la posizione di ogni stella sullo schermo
   const partenze = new Map();
@@ -63,6 +66,7 @@ function faiCadere() {
 }
 
 function tornaAlCielo() {
+  fiamma.inAttesa = false;
   fermaCaduta();
   fermaOcchio();
   nascondiSguardo();
@@ -378,6 +382,7 @@ function avviaOcchio() {
       + (occhio.conModelli ? '' : ' Senza i modelli, che si scaricano la prima volta, l\'occhio vede solo nitidezza e luce.');
   };
   cenere.riassunto = '';
+  cenere.occhioAssente = false;
   occhioStato.textContent = 'L\'occhio si prepara a guardare le braci…';
   guardaFotoConOcchio(elenco, (foto, r) => {
     const b = cenere.braci.find((k) => k.foto === foto);
@@ -397,8 +402,13 @@ function avviaOcchio() {
       cenere.riassunto = riassunto;
       aggiorna();
       annuncia(`L'occhio ha guardato tutte le braci. ${riassunto}`);
+      if (fiamma.inAttesa && !sezioneCenere.hidden) accendiFiamma();
     }
   }).then((partito) => {
+    if (partito === false) {
+      cenere.occhioAssente = true;
+      if (fiamma.inAttesa && !sezioneCenere.hidden) accendiFiamma();
+    }
     if (partito === false && !sezioneCenere.hidden && occhio.giro !== null) occhioStato.textContent = 'Questo browser non permette all\'occhio di guardare le foto.';
     else if (!sezioneCenere.hidden) {
       aggiorna();

@@ -23,6 +23,9 @@ await contesto.route('**/*', (route) => {
   fuori.push(route.request().url());
   return route.abort();
 });
+// In questa prova l'occhio è spento: le sue scelte si provano in prova-occhio e prova-gerarchia.
+await contesto.route('**/motore/motore.js', (r) => r.fulfill({ contentType: 'text/javascript', body: '// occhio spento' }));
+await contesto.route('**/modelli/*', (r) => r.fulfill({ contentType: 'application/json', body: '{}' }));
 const pagina = await contesto.newPage();
 const errori = [];
 pagina.on('pageerror', (e) => errori.push(e.message));
@@ -45,6 +48,9 @@ const conto = () => pagina.locator('#misura-conto').textContent();
 const avviso = () => pagina.locator('#misura-avviso').textContent();
 const annuncio = () => pagina.locator('#annuncio').textContent();
 const brace = (i) => pagina.locator('.brace').nth(i);
+// Un clic su una brace accesa la spegne dopo un attimo (per riconoscere il doppio clic):
+// si aspetta anche che il clic dopo non conti come secondo clic
+const clic = async (bersaglio) => { await bersaglio.click(); await pagina.waitForTimeout(600); };
 const finita = () => pagina.waitForFunction(() => document.getAnimations().filter((a) => a.effect?.target?.classList?.contains('brace') && a.playState === 'running' && a.effect.getTiming().iterations !== Infinity).length === 0);
 
 // 1. Dal cielo alla cenere
@@ -80,7 +86,7 @@ const dentro = await pagina.evaluate(() => [...document.querySelectorAll('.brace
 controlla(dentro, 'dieci braci stanno tutte nella finestra, senza scorrere');
 
 // 2. Spegnere e riaccendere con il mouse
-await brace(3).click();
+await clic(brace(3));
 controlla(await accese() === 9 && await spente() === 1, 'un clic spegne una brace');
 controlla((await conto()).startsWith('9 braci accese su 10'), 'la misura scende a 9');
 await pagina.waitForTimeout(600);
@@ -92,8 +98,8 @@ controlla(await accese() === 9, 'un passaggio veloce non basta a riaccenderla');
 await pagina.waitForTimeout(450);
 controlla(await accese() === 10, 'fermandosi sopra una brace spenta, la si riaccende');
 await pagina.mouse.move(5, 300);
-await brace(5).click(); await pagina.mouse.move(5, 300);
-await brace(5).click();
+await clic(brace(5)); await pagina.mouse.move(5, 300);
+await clic(brace(5));
 controlla(await accese() === 10, 'anche un clic su una brace spenta la riaccende');
 
 // 3. Con la tastiera
@@ -116,8 +122,8 @@ await pagina.waitForTimeout(80);
 controlla((await annuncio()).startsWith('10 braci accese su 10'), 'il lettore di schermo sente la misura nuova', await annuncio());
 
 // 4. Tornare al cielo e ricadere: le braci spente restano spente
-await brace(0).click();
-await brace(7).click();
+await clic(brace(0));
+await clic(brace(7));
 await pagina.mouse.move(5, 300);
 const spenteNomi = await pagina.$$eval('.brace.spenta', (b) => b.map((x) => x.getAttribute('aria-label')).sort());
 await pagina.click('#cmd-torna-cielo');
@@ -146,23 +152,24 @@ controlla((await avviso()).includes('al massimo 30'), 'si dice con calma perché
 const date = await pagina.$$eval('.brace[aria-pressed="true"]', (b) => b.map((x) => x.getAttribute('aria-label')));
 controlla(date.includes('foto 01.jpg') && date.includes('foto 40.jpg'), 'le 30 accese sono prese lungo tutto il tempo, dalla prima all\'ultima');
 controlla((await conto()).includes('Ricco'), 'con 30 braci il collage è «ricco»', await conto());
-const primaSpenta = pagina.locator('.brace.spenta').first();
+const idSpenta = await pagina.locator('.brace.spenta').first().getAttribute('data-foto');
+const primaSpenta = pagina.locator(`.brace[data-foto="${idSpenta}"]`);
 await primaSpenta.hover();
 await pagina.waitForTimeout(500);
 controlla(await accese() === 30 && (await avviso()).includes('Spegnine una'), 'con 30 accese una brace spenta non si riaccende, e si dice cosa fare');
 await pagina.mouse.move(5, 300);
-await pagina.locator('.brace[aria-pressed="true"]').first().click();
+await clic(pagina.locator('.brace[aria-pressed="true"]').first());
 await pagina.mouse.move(5, 300);
 await primaSpenta.hover();
 await pagina.waitForTimeout(500);
-controlla(await accese() === 30, 'spenta una, la nuova si riaccende');
+controlla(await accese() === 30, 'spenta una, la nuova si riaccende', `${await accese()} accese`);
 const fitte = await pagina.evaluate(() => {
   const b = [...document.querySelectorAll('.brace')], f = document.getElementById('focolare');
   return { dentro: f.scrollHeight <= f.clientHeight + 2, piccola: Math.min(...b.map((x) => Math.max(x.offsetWidth, x.offsetHeight))) };
 });
 controlla(fitte.dentro && fitte.piccola >= 60, 'quaranta braci stanno nella finestra, abbastanza grandi da riconoscere la foto', `lato minimo ${fitte.piccola} px`);
 // Spegnere fino a 15 e a 4: la misura cambia giudizio
-const spegniFino = async (n) => { while (await accese() > n) { await pagina.locator('.brace[aria-pressed="true"]').first().click(); await pagina.mouse.move(5, 300); } };
+const spegniFino = async (n) => { while (await accese() > n) { await clic(pagina.locator('.brace[aria-pressed="true"]').first()); await pagina.mouse.move(5, 300); } };
 await spegniFino(15);
 controlla((await conto()).includes('Equilibrato'), 'con 15 braci il collage è «equilibrato»');
 await spegniFino(4);

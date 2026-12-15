@@ -235,18 +235,19 @@ function elenca(parti) {
   return `${parti.slice(0, -1).join(', ')} e ${parti[parti.length - 1]}`;
 }
 
-function descriviSguardo(r, giudizio, nomeDi) {
+// giaDetto: 'mossa' o 'doppione', quando il motivo è già stato detto prima (la brace spenta dall'occhio)
+function descriviSguardo(r, giudizio, nomeDi, giaDetto = null) {
   if (!r) return 'L\'occhio non è riuscito a guardare questa foto.';
   const frasi = [];
   const parti = cheCosaVede(r);
   frasi.push(parti.length ? `Vedo ${elenca(parti)}.` : 'Non riconosco niente di preciso.');
   const qualita = [];
-  if (giudizio?.mossa) qualita.push('è mossa o sfocata');
+  if (giudizio?.mossa && giaDetto !== 'mossa') qualita.push('è mossa o sfocata');
   if (r.luce.media < 50 || r.luce.scure > 0.5) qualita.push('è scura');
   else if (r.luce.bruciate > 0.25) qualita.push('ha zone bruciate dalla luce');
   if (qualita.length) { const q = elenca(qualita); frasi.push(`${q[0].toUpperCase()}${q.slice(1)}.`); }
-  else frasi.push('È nitida e ben illuminata.');
-  if (giudizio?.doppione) frasi.push(`È quasi uguale a «${nomeDi(giudizio.doppione)}», che è più nitida.`);
+  else if (giaDetto !== 'mossa') frasi.push('È nitida e ben illuminata.');
+  if (giudizio?.doppione && giaDetto !== 'doppione') frasi.push(`È quasi uguale a «${nomeDi(giudizio.doppione)}», che è più nitida.`);
   else if (giudizio?.uguale) frasi.push(`È quasi uguale a «${nomeDi(giudizio.uguale)}», ma questa è più nitida.`);
   return frasi.join(' ');
 }

@@ -22,3 +22,8 @@
 .nuvola strong { font-weight: 500; color: var(--oro); }
 .fiamma-piede { justify-content: flex-end; }
 .fiamma-stato { flex: 1 1 22rem; margin: 0; color: var(--cenere); font-size: .95rem; }
+.interruttore::before {
+  content: ''; display: inline-block; width: .8rem; height: .8rem; margin-right: .5rem; vertical-align: -.05rem;
+  border: 1.5px solid var(--oro); border-radius: 50%;
+}
+.interruttore[aria-pressed="true"]::before { background: var(--oro); box-shadow: 0 0 8px rgba(255, 170, 60, .8); }

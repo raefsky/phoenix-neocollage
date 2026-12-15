@@ -1,6 +1,6 @@
 // La fiamma (tappa 6): le braci accese diventano un collage sul foglio.
-// Per ora il collage è semplice: le foto si toccano con un filo chiaro fra l'una e l'altra.
-// Il vortice, la fenice e le sfumature arrivano con le prossime tappe.
+// Lo stile è quello morbido (tappa 7): le foto si fondono lungo cuciture che seguono le loro forme.
+// Il vortice e la fenice arrivano con le prossime tappe.
 // Passando sopra a una foto (o con la tastiera) si legge perché sta lì.
 const sezioneFiamma = document.getElementById('fiamma');
 const banco = document.getElementById('banco');
@@ -11,7 +11,7 @@ const nuvola = document.getElementById('nuvola');
 const fiammaStato = document.getElementById('fiamma-stato');
 const PROPORZIONE_FOGLIO = 3 / 2;
 
-const fiamma = { collage: null, elementi: [], braci: [], immagini: new Map(), giro: 0, inAttesa: false };
+const fiamma = { collage: null, elementi: [], braci: [], immagini: new Map(), giro: 0, inAttesa: false, accordo: false, cuciture: [] };
 
 const occhioFinito = () => cenere.occhioAssente || cenere.braci.every((b) => sguardoDi(b.foto) !== undefined || b.sguardoFallito);
 
@@ -162,32 +162,57 @@ async function disegnaFoglio() {
   const giro = ++fiamma.giro;
   const { w: W, h: H } = misuraFoglio();
   const dpr = window.devicePixelRatio || 1;
+  const Wp = Math.round(W * dpr), Hp = Math.round(H * dpr);
   foglio.style.width = `${W}px`; foglio.style.height = `${H}px`;
-  foglioTela.width = Math.round(W * dpr); foglioTela.height = Math.round(H * dpr);
+  foglioTela.width = Wp; foglioTela.height = Hp;
   const g = foglioTela.getContext('2d');
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  g.fillStyle = '#f3ece0'; g.fillRect(0, 0, W, H);
-  const filo = Math.max(2, Math.round(W * 0.004));
-  const dipingi = (t, img) => {
-    if (!img) return;
-    const x = t.x * W + filo / 2, y = t.y * H + filo / 2, w = t.w * W - filo, h = t.h * H - filo;
-    const q = t.taglio;
-    g.drawImage(img, q.x * img.width, q.y * img.height, q.w * img.width, q.h * img.height, x, y, w, h);
-  };
   const tessere = fiamma.collage.tessere;
+  const celle = tessere.map((t) => ({ x0: Math.round(t.x * Wp), y0: Math.round(t.y * Hp), x1: Math.round((t.x + t.w) * Wp), y1: Math.round((t.y + t.h) * Hp) }));
   const fotoDi = (t) => fiamma.braci.find((b) => b.foto.id === t.id).foto;
-  // prima le miniature, subito; poi le foto alla misura giusta
+  // Subito le miniature, con i tagli dritti
   const miniature = await Promise.all(tessere.map((t) => miniaturaDi(fotoDi(t))));
   if (giro !== fiamma.giro) return;
-  tessere.forEach((t, i) => dipingi(t, miniature[i]));
-  for (const t of tessere) {
-    const foto = fotoDi(t);
-    const serve = ((t.w * W) / t.taglio.w) * dpr;
-    if (serve <= (fiamma.immagini.get(foto.id)?.w || 0)) continue;
-    const img = await immagineDi(foto, serve);
+  tessere.forEach((t, i) => {
+    const img = miniature[i], c = celle[i], q = t.taglio;
+    if (img) g.drawImage(img, q.x * img.width, q.y * img.height, q.w * img.width, q.h * img.height, c.x0, c.y0, c.x1 - c.x0, c.y1 - c.y0);
+  });
+  // Poi lo stile morbido, con le foto lette dal file
+  const inizio = performance.now();
+  const margine = Math.round(MARGINE_CUCITURA * Math.min(Wp, Hp));
+  const pezzi = [];
+  for (let i = 0; i < tessere.length; i++) {
+    const t = tessere[i], c = celle[i], foto = fotoDi(t);
+    const e = fiamma.elementi.find((x) => x.id === t.id);
+    const mg = [c.x0 > 0 ? margine : 0, c.x1 < Wp ? margine : 0, c.y0 > 0 ? margine : 0, c.y1 < Hp ? margine : 0];
+    const cw = c.x1 - c.x0, ch = c.y1 - c.y0;
+    const f = finestraEstesa(t.taglio, e.parte, cw, ch, mg);
+    const img = await immagineDi(foto, cw / f.nucleo.w);
     if (giro !== fiamma.giro) return;
-    dipingi(t, img);
+    if (!img) return;
+    const E = { x0: c.x0 - mg[0], y0: c.y0 - mg[2], x1: c.x1 + mg[1], y1: c.y1 + mg[3] };
+    const ew = E.x1 - E.x0, eh = E.y1 - E.y0, es = f.estesa;
+    const tela = new OffscreenCanvas(ew, eh);
+    const gg = tela.getContext('2d', { willReadFrequently: true });
+    const x0 = Math.max(0, es.x), x1 = Math.min(1, es.x + es.w), y0 = Math.max(0, es.y), y1 = Math.min(1, es.y + es.h);
+    gg.drawImage(img, x0 * img.width, y0 * img.height, (x1 - x0) * img.width, (y1 - y0) * img.height,
+      ((x0 - es.x) / es.w) * ew, ((y0 - es.y) / es.h) * eh, ((x1 - x0) / es.w) * ew, ((y1 - y0) / es.h) * eh);
+    const n = f.nucleo, p = e.parte;
+    pezzi.push({
+      cella: c, E, img: gg.getImageData(0, 0, ew, eh),
+      parte: p ? {
+        x0: Math.floor(c.x0 + ((p.x - n.x) / n.w) * cw), x1: Math.ceil(c.x0 + ((p.x + p.w - n.x) / n.w) * cw),
+        y0: Math.floor(c.y0 + ((p.y - n.y) / n.h) * ch), y1: Math.ceil(c.y0 + ((p.y + p.h - n.y) / n.h) * ch),
+      } : null,
+    });
   }
+  if (fiamma.accordo) accordaColori(pezzi);
+  const { data, cuciture } = cuciMorbido({ W: Wp, H: Hp, tessere: pezzi, margine });
+  if (giro !== fiamma.giro) return;
+  g.putImageData(new ImageData(data, Wp, Hp), 0, 0);
+  fiamma.cuciture = cuciture;
+  const punti = cuciture.reduce((a, k) => a + k.d.length, 0), storti = cuciture.reduce((a, k) => a + k.d.filter((v) => v !== 0).length, 0);
+  foglio.dataset.cuciture = JSON.stringify({ n: cuciture.length, storte: punti ? +(storti / punti).toFixed(3) : 0 });
+  foglio.dataset.ms = Math.round(performance.now() - inizio);
   foglio.dataset.pronto = giro;
 }
 
@@ -237,6 +262,13 @@ function tornaAllaCenere() {
 document.getElementById('cmd-fiamma').addEventListener('click', accendiFiamma);
 document.getElementById('cmd-altra-fiamma').addEventListener('click', () => { componiFiamma(); });
 document.getElementById('cmd-torna-cenere').addEventListener('click', tornaAllaCenere);
+const tastoAccordo = document.getElementById('cmd-accordo');
+tastoAccordo.addEventListener('click', () => {
+  fiamma.accordo = !fiamma.accordo;
+  tastoAccordo.setAttribute('aria-pressed', String(fiamma.accordo));
+  annuncia(fiamma.accordo ? 'I colori delle foto ora si accordano un poco fra loro.' : 'Ogni foto ora tiene i suoi colori.');
+  disegnaFoglio();
+});
 let attesaFoglio = 0;
 new ResizeObserver(() => {
   if (sezioneFiamma.hidden || !fiamma.collage) return;

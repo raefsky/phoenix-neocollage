@@ -1,5 +1,6 @@
 // La fiamma (tappa 6): le braci accese diventano un collage sul foglio.
-// Lo stile è quello morbido (tappa 7): le foto si fondono lungo cuciture che seguono le loro forme.
+// Tre stili: morbido (tappa 7), con le foto fuse lungo cuciture che seguono le loro forme;
+// carta e istantanee (tappa 8), con le foto appoggiate sul foglio.
 // Il vortice e la fenice arrivano con le prossime tappe.
 // Passando sopra a una foto (o con la tastiera) si legge perché sta lì.
 const sezioneFiamma = document.getElementById('fiamma');
@@ -11,7 +12,7 @@ const nuvola = document.getElementById('nuvola');
 const fiammaStato = document.getElementById('fiamma-stato');
 const PROPORZIONE_FOGLIO = 3 / 2;
 
-const fiamma = { collage: null, elementi: [], braci: [], immagini: new Map(), giro: 0, inAttesa: false, accordo: false, cuciture: [] };
+const fiamma = { collage: null, elementi: [], braci: [], immagini: new Map(), giro: 0, inAttesa: false, accordo: false, cuciture: [], stile: 'morbido', pezzi: [] };
 
 const occhioFinito = () => cenere.occhioAssente || cenere.braci.every((b) => sguardoDi(b.foto) !== undefined || b.sguardoFallito);
 
@@ -95,10 +96,27 @@ function preparaTessere() {
     detto.textContent = perchePosto(t);
     li.setAttribute('aria-describedby', detto.id);
     li.append(detto);
-    li.style.left = `${t.x * 100}%`; li.style.top = `${t.y * 100}%`;
-    li.style.width = `${t.w * 100}%`; li.style.height = `${t.h * 100}%`;
     elencoTessere.append(li);
   });
+  posizionaTessere();
+}
+
+// Dove stanno le tessere sopra al disegno: le caselle, o i riquadri delle foto appoggiate
+function posizionaTessere(pezzi = null) {
+  for (const li of elencoTessere.children) {
+    const id = Number(li.dataset.foto);
+    let r;
+    if (pezzi) {
+      const k = pezzi.findIndex((p) => p.id === id), q = riquadro(angoliPezzo(pezzi[k]));
+      r = { x: q.x0 / PROPORZIONE_FOGLIO, y: q.y0, w: (q.x1 - q.x0) / PROPORZIONE_FOGLIO, h: q.y1 - q.y0 };
+      li.style.zIndex = k + 1;
+    } else {
+      r = fiamma.collage.tessere.find((t) => t.id === id);
+      li.style.zIndex = '';
+    }
+    li.style.left = `${r.x * 100}%`; li.style.top = `${r.y * 100}%`;
+    li.style.width = `${r.w * 100}%`; li.style.height = `${r.h * 100}%`;
+  }
 }
 
 // Il perché di un posto, in parole semplici
@@ -166,6 +184,10 @@ async function disegnaFoglio() {
   foglio.style.width = `${W}px`; foglio.style.height = `${H}px`;
   foglioTela.width = Wp; foglioTela.height = Hp;
   const g = foglioTela.getContext('2d');
+  foglio.dataset.stile = fiamma.stile;
+  if (fiamma.stile !== 'morbido') { await disegnaSparse(giro, g, Wp, Hp); return; }
+  posizionaTessere();
+  delete foglio.dataset.pezzi;
   const tessere = fiamma.collage.tessere;
   const celle = tessere.map((t) => ({ x0: Math.round(t.x * Wp), y0: Math.round(t.y * Hp), x1: Math.round((t.x + t.w) * Wp), y1: Math.round((t.y + t.h) * Hp) }));
   const fotoDi = (t) => fiamma.braci.find((b) => b.foto.id === t.id).foto;
@@ -216,6 +238,76 @@ async function disegnaFoglio() {
   foglio.dataset.pronto = giro;
 }
 
+// ---- Carta e istantanee: lo sfondo preso dalle foto, poi le foto appoggiate, con l'ombra
+async function disegnaSparse(giro, g, Wp, Hp) {
+  const inizio = performance.now();
+  const tessere = fiamma.collage.tessere;
+  const pezzi = disponiSparse(tessere, fiamma.elementi, { stile: fiamma.stile, proporzione: PROPORZIONE_FOGLIO, seme: fiamma.collage.seme });
+  fiamma.pezzi = pezzi;
+  posizionaTessere(pezzi);
+  const fotoDi = (id) => fiamma.braci.find((b) => b.foto.id === id).foto;
+  const miniature = new Map();
+  for (const t of tessere) miniature.set(t.id, await miniaturaDi(fotoDi(t.id)));
+  if (giro !== fiamma.giro) return;
+  const u = Hp;
+  // Lo sfondo: le foto stesse, piccolissime e poi ingrandite, quindi molto sfocate, e un po' scurite
+  const piccolo = new OffscreenCanvas(36, 24), pg = piccolo.getContext('2d');
+  for (const t of tessere) {
+    const img = miniature.get(t.id), q = t.taglio;
+    if (img) pg.drawImage(img, q.x * img.width, q.y * img.height, q.w * img.width, q.h * img.height, t.x * 36, t.y * 24, t.w * 36, t.h * 24);
+  }
+  const medio = new OffscreenCanvas(Math.max(1, Math.round(Wp / 16)), Math.max(1, Math.round(Hp / 16)));
+  medio.getContext('2d').drawImage(piccolo, 0, 0, medio.width, medio.height);
+  const tela = (img, p) => {
+    const w = Math.max(1, Math.round(p.w * u)), h = Math.max(1, Math.round(p.h * u)), f = p.finestra;
+    const c = new OffscreenCanvas(w, h);
+    if (img) c.getContext('2d').drawImage(img, f.x * img.width, f.y * img.height, f.w * img.width, f.h * img.height, 0, 0, w, h);
+    return c;
+  };
+  const disegna = (foto) => {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(medio, 0, 0, Wp, Hp);
+    g.fillStyle = 'rgba(22, 15, 12, 0.5)'; g.fillRect(0, 0, Wp, Hp);
+    for (const p of pezzi) {
+      const w = p.w * u, h = p.h * u, c = p.cornice;
+      g.save();
+      g.translate(p.cx * u, p.cy * u); g.rotate(p.angolo);
+      g.shadowColor = fiamma.stile === 'carta' ? 'rgba(0, 0, 0, 0.42)' : 'rgba(0, 0, 0, 0.5)';
+      g.shadowBlur = 0.016 * u; g.shadowOffsetX = 0.002 * u; g.shadowOffsetY = 0.006 * u;
+      if (fiamma.stile === 'istantanee') {
+        g.fillStyle = '#fbf8f1';
+        g.fillRect(-w / 2 - c.l * u, -h / 2 - c.t * u, w + (c.l + c.r) * u, h + (c.t + c.b) * u);
+        g.shadowColor = 'transparent';
+      }
+      g.drawImage(foto.get(p.id), -w / 2, -h / 2, w, h);
+      if (fiamma.stile === 'istantanee') { g.strokeStyle = 'rgba(0, 0, 0, 0.08)'; g.lineWidth = 1; g.strokeRect(-w / 2, -h / 2, w, h); }
+      g.restore();
+    }
+  };
+  disegna(new Map(pezzi.map((p) => [p.id, tela(miniature.get(p.id), p)])));
+  // Poi le foto lette dal file, alla misura che serve
+  const finali = new Map();
+  for (const p of pezzi) {
+    const img = await immagineDi(fotoDi(p.id), (p.w * u) / p.finestra.w);
+    if (giro !== fiamma.giro) return;
+    finali.set(p.id, tela(img, p));
+  }
+  if (fiamma.accordo) {
+    const dati = pezzi.map((p) => {
+      const c = finali.get(p.id), img = c.getContext('2d').getImageData(0, 0, c.width, c.height);
+      return { img, E: { x0: 0, y0: 0 }, cella: { x0: 0, y0: 0, x1: c.width, y1: c.height }, tela: c };
+    });
+    accordaColori(dati);
+    for (const d of dati) d.tela.getContext('2d').putImageData(d.img, 0, 0);
+  }
+  disegna(finali);
+  foglio.dataset.pezzi = JSON.stringify(pezzi.map((p) => ({ id: p.id, ruolo: p.ruolo, gradi: +(p.angolo * 180 / Math.PI).toFixed(2), ...riquadro(angoliPezzo(p)) })));
+  delete foglio.dataset.cuciture;
+  foglio.dataset.ms = Math.round(performance.now() - inizio);
+  foglio.dataset.pronto = giro;
+}
+
 // ---- La nuvoletta col perché
 function mostraNuvola(li) {
   const nome = document.createElement('strong');
@@ -262,6 +354,15 @@ function tornaAllaCenere() {
 document.getElementById('cmd-fiamma').addEventListener('click', accendiFiamma);
 document.getElementById('cmd-altra-fiamma').addEventListener('click', () => { componiFiamma(); });
 document.getElementById('cmd-torna-cenere').addEventListener('click', tornaAllaCenere);
+for (const scelta of document.querySelectorAll('input[name="stile"]')) {
+  scelta.addEventListener('change', () => {
+    if (!scelta.checked) return;
+    fiamma.stile = scelta.value;
+    annuncia(`Stile ${NOMI_STILI[fiamma.stile].toLowerCase()}.`);
+    nascondiNuvola();
+    disegnaFoglio();
+  });
+}
 const tastoAccordo = document.getElementById('cmd-accordo');
 tastoAccordo.addEventListener('click', () => {
   fiamma.accordo = !fiamma.accordo;

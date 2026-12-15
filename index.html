@@ -343,6 +343,14 @@ button { font: inherit; color: inherit; }
   border: 1.5px solid var(--oro); border-radius: 50%;
 }
 .interruttore[aria-pressed="true"]::before { background: var(--oro); box-shadow: 0 0 8px rgba(255, 170, 60, .8); }
+.stili { display: flex; margin: 0; padding: 0; border: 1px solid rgba(255, 198, 90, .55); border-radius: 999px; overflow: hidden; }
+.stili label { position: relative; cursor: pointer; }
+.stili input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.stili span { display: block; padding: .45rem .9rem; color: var(--oro); font-weight: 500; }
+.stili label + label span { border-left: 1px solid rgba(255, 198, 90, .35); }
+.stili input:checked + span { background: var(--oro); color: var(--brace); }
+.stili input:focus-visible + span { outline: 3px solid var(--pergamena); outline-offset: -3px; }
+.stili label:hover input:not(:checked) + span { background: rgba(255, 198, 90, .12); }
 </style>
 </head>
 <body>
@@ -410,6 +418,12 @@ button { font: inherit; color: inherit; }
   <p class="nuvola" id="nuvola" hidden aria-hidden="true"></p>
   <div class="scelta fiamma-piede">
     <p class="fiamma-stato" id="fiamma-stato"></p>
+    <fieldset class="stili">
+      <legend class="solo-lettori">Stile</legend>
+      <label><input type="radio" name="stile" value="morbido" checked><span>Morbido</span></label>
+      <label><input type="radio" name="stile" value="carta"><span>Carta</span></label>
+      <label><input type="radio" name="stile" value="istantanee"><span>Istantanee</span></label>
+    </fieldset>
     <button type="button" class="tasto interruttore" id="cmd-accordo" aria-pressed="false">Accorda i colori</button>
     <button type="button" class="tasto" id="cmd-torna-cenere">Torna alla cenere</button>
     <button type="button" class="tasto-pieno" id="cmd-altra-fiamma">Un'altra fiamma</button>
@@ -429,7 +443,7 @@ button { font: inherit; color: inherit; }
 
 <dialog class="scheda" id="scheda-info" aria-labelledby="titolo-info">
   <h2 id="titolo-info">Phoenix NeoCollage</h2>
-  <p class="scheda-versione">Versione 0.7.0</p>
+  <p class="scheda-versione">Versione 0.8.0</p>
   <h3>Le tue foto</h3>
   <p>Le foto restano sul tuo computer. L'app non le invia a nessuno: non c'è un server e non serve un account. Le foto originali non si toccano mai.</p>
   <h3>Licenza</h3>
@@ -2518,9 +2532,179 @@ function cuci(out, W, A, B, { verticale, c, s0, s1, m, apertoInizio, apertoFine 
   return { verticale, c, s0, s1, m, d };
 }
 
+// ---- 93-sparse.js
+// Gli stili carta e istantanee sparse (tappa 8): le foto non si fondono, si appoggiano sul foglio.
+// Carta: bordi netti, un poco di spazio fra le foto, qualche bordo sopra l'altro, una leggera ombra.
+// Istantanee: una cornice bianca più alta in basso, le foto un po' ruotate e sparse.
+// La disposizione è quella della tappa 6: ogni foto parte dal suo posto. La protagonista sta sopra.
+// Nessuna foto copre mai la parte importante di un'altra.
+// Qui si calcola solo dove va ogni foto; il disegno è nella fiamma.
+
+const STILI = ['morbido', 'carta', 'istantanee'];
+const NOMI_STILI = { morbido: 'Morbido', carta: 'Carta', istantanee: 'Istantanee' };
+
+// La parte di una foto che ha la forma voluta (larghezza/altezza in punti), con la parte importante dentro
+function finestraConForma(e, forma, vicino) {
+  const af = e.w / e.h;
+  let w = 1, h = 1;
+  if (forma > af) h = af / forma; else w = forma / af;
+  const p = e.parte;
+  const cx = p ? p.x + p.w / 2 : vicino ? vicino.x + vicino.w / 2 : 0.5;
+  const cy = p ? p.y + p.h / 2 : vicino ? vicino.y + vicino.h / 2 : 0.5;
+  const entro = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  let x = entro(cx - w / 2, 0, 1 - w), y = entro(cy - h / 2, 0, 1 - h);
+  if (p) { x = entro(x, Math.max(0, p.x + p.w - w), Math.min(1 - w, p.x)); y = entro(y, Math.max(0, p.y + p.h - h), Math.min(1 - h, p.y)); }
+  return { x, y, w, h };
+}
+
+// La forma più vicina a quella voluta che tiene dentro tutta la parte importante
+function formaCheContiene(e, forma, vicino) {
+  const af = e.w / e.h, r = e.parte;
+  const ci = (f) => { const q = finestraConForma(e, f, vicino); return !r || (r.x >= q.x - 1e-9 && r.y >= q.y - 1e-9 && r.x + r.w <= q.x + q.w + 1e-9 && r.y + r.h <= q.y + q.h + 1e-9); };
+  for (let k = 0; k < 30 && !ci(forma); k++) forma += (af - forma) * 0.25;
+  return ci(forma) ? forma : af;
+}
+
+// I quattro angoli di un rettangolo ruotato, in unità del foglio
+function angoliPezzo(p, conCornice = true) {
+  const c = conCornice ? p.cornice : { l: 0, r: 0, t: 0, b: 0 };
+  const x0 = -p.w / 2 - c.l, x1 = p.w / 2 + c.r, y0 = -p.h / 2 - c.t, y1 = p.h / 2 + c.b;
+  const cos = Math.cos(p.angolo), sin = Math.sin(p.angolo);
+  return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => [p.cx + x * cos - y * sin, p.cy + x * sin + y * cos]);
+}
+
+// La parte importante di una foto, dove sta sul foglio
+function parteDelPezzo(p, e) {
+  if (!e.parte) return null;
+  const f = p.finestra, q = e.parte;
+  const x0 = ((Math.max(q.x, f.x) - f.x) / f.w - 0.5) * p.w, x1 = ((Math.min(q.x + q.w, f.x + f.w) - f.x) / f.w - 0.5) * p.w;
+  const y0 = ((Math.max(q.y, f.y) - f.y) / f.h - 0.5) * p.h, y1 = ((Math.min(q.y + q.h, f.y + f.h) - f.y) / f.h - 0.5) * p.h;
+  const cos = Math.cos(p.angolo), sin = Math.sin(p.angolo);
+  return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => [p.cx + x * cos - y * sin, p.cy + x * sin + y * cos]);
+}
+
+// Due poligoni convessi si toccano? (se nessuna retta li separa)
+function siToccano(a, b) {
+  for (const poli of [a, b]) {
+    for (let i = 0; i < poli.length; i++) {
+      const [x1, y1] = poli[i], [x2, y2] = poli[(i + 1) % poli.length];
+      const nx = y2 - y1, ny = x1 - x2;
+      const pa = a.map(([x, y]) => x * nx + y * ny), pb = b.map(([x, y]) => x * nx + y * ny);
+      if (Math.max(...pa) <= Math.min(...pb) + 1e-12 || Math.max(...pb) <= Math.min(...pa) + 1e-12) return false;
+    }
+  }
+  return true;
+}
+
+const riquadro = (angoli) => {
+  const xs = angoli.map((a) => a[0]), ys = angoli.map((a) => a[1]);
+  return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+};
+
+// Dove va ogni foto. tessere ed elementi vengono dalla disposizione; A è la larghezza del foglio (alto 1).
+// Torna i pezzi in ordine di disegno: prima il coro, poi le comprimarie, sopra la protagonista.
+function disponiSparse(tessere, elementi, { stile, proporzione: A, seme }) {
+  const caso = generatore((seme ^ (stile === 'carta' ? 0x9e3779b9 : 0x7f4a7c15)) >>> 0);
+  const tra = (a, b) => a + (b - a) * caso();
+  const gradi = Math.PI / 180;
+  const margineFoglio = 0.012;
+  const rango = { coro: 0, comprimaria: 1, protagonista: 2 };
+  const pezzi = tessere.map((t) => {
+    const e = elementi.find((k) => k.id === t.id);
+    const cella = { x0: t.x * A, y0: t.y, x1: (t.x + t.w) * A, y1: t.y + t.h };
+    const cw = cella.x1 - cella.x0, ch = cella.y1 - cella.y0, corto = Math.min(cw, ch);
+    const p = { id: t.id, ruolo: e.ruolo, cella, cx: (cella.x0 + cella.x1) / 2, cy: (cella.y0 + cella.y1) / 2 };
+    if (stile === 'carta') {
+      const g = 0.014;
+      const allarga = e.ruolo === 'protagonista' ? 1.03 : tra(1, 1.035);
+      p.w = Math.max(0.02, (cw - 2 * g) * allarga); p.h = Math.max(0.02, (ch - 2 * g) * allarga);
+      p.cornice = { l: 0, r: 0, t: 0, b: 0 };
+      p.angolo = e.ruolo === 'protagonista' ? 0 : tra(-1.2, 1.2) * gradi;
+      p.cx += tra(-0.6, 0.6) * g; p.cy += tra(-0.6, 0.6) * g;
+      // se la forma della casella taglierebbe la parte importante, la foto cambia un poco forma, con la stessa superficie
+      const forma = formaCheContiene(e, p.w / p.h, t.taglio), area = p.w * p.h;
+      p.w = Math.sqrt(area * forma); p.h = Math.sqrt(area / forma);
+      p.finestra = finestraConForma(e, forma, t.taglio);
+    } else {
+      // La foto dell'istantanea è quasi quadrata, come la pellicola; la parte importante resta dentro
+      const forma0 = formaCheContiene(e, Math.max(0.8, Math.min(1.25, e.w / e.h)), t.taglio);
+      let forma = forma0;
+      p.finestra = finestraConForma(e, forma, t.taglio);
+      const fw = p.finestra.w * e.w, fh = p.finestra.h * e.h;
+      forma = fw / fh;
+      // la cornice: stretta ai lati e in alto, larga in basso
+      const lato = 0.055, basso = 0.2;
+      const riempi = e.ruolo === 'protagonista' ? 0.86 : tra(0.72, 0.84);
+      // la cornice intera occupa una parte della casella, senza uscirne troppo
+      let h = Math.sqrt((cw * ch * riempi) / (forma * (1 + 2 * lato) * (1 + lato + basso)));
+      h = Math.min(h, (cw * 1.12) / (forma + 2 * lato * forma), (ch * 1.12) / (1 + lato + basso));
+      p.h = h; p.w = h * forma;
+      const b = lato * Math.min(p.w, p.h);
+      p.cornice = { l: b, r: b, t: b, b: basso * Math.min(p.w, p.h) };
+      const giro = e.ruolo === 'protagonista' ? 2 : e.ruolo === 'comprimaria' ? 4 : 7;
+      p.angolo = tra(-giro, giro) * gradi;
+      p.cx += tra(-0.08, 0.08) * corto; p.cy += tra(-0.08, 0.08) * corto - (p.cornice.b - p.cornice.t) / 2;
+    }
+    p.rango = rango[e.ruolo] ?? 0;
+    p.e = e;
+    return p;
+  });
+  pezzi.sort((a, b) => a.rango - b.rango || a.w * a.h - b.w * b.h);
+
+  // Dentro il foglio
+  const dentro = (p) => {
+    for (let k = 0; k < 60; k++) {
+      const q = riquadro(angoliPezzo(p));
+      if (q.x1 - q.x0 <= A - 2 * margineFoglio && q.y1 - q.y0 <= 1 - 2 * margineFoglio) break;
+      p.w *= 0.97; p.h *= 0.97; p.cornice = { l: p.cornice.l * 0.97, r: p.cornice.r * 0.97, t: p.cornice.t * 0.97, b: p.cornice.b * 0.97 };
+    }
+    const r = riquadro(angoliPezzo(p));
+    if (r.x0 < margineFoglio) p.cx += margineFoglio - r.x0;
+    if (r.x1 > A - margineFoglio) p.cx -= r.x1 - (A - margineFoglio);
+    if (r.y0 < margineFoglio) p.cy += margineFoglio - r.y0;
+    if (r.y1 > 1 - margineFoglio) p.cy -= r.y1 - (1 - margineFoglio);
+  };
+  // Se proprio non si trova posto, la foto si stringe finché sta nella sua casella
+  const nellaCasella = (p) => {
+    p.angolo *= 0.5;
+    for (let k = 0; k < 60; k++) {
+      const r = riquadro(angoliPezzo(p));
+      if (r.x1 - r.x0 <= p.cella.x1 - p.cella.x0 && r.y1 - r.y0 <= p.cella.y1 - p.cella.y0) break;
+      p.w *= 0.96; p.h *= 0.96; p.cornice = { l: p.cornice.l * 0.96, r: p.cornice.r * 0.96, t: p.cornice.t * 0.96, b: p.cornice.b * 0.96 };
+    }
+    const r = riquadro(angoliPezzo(p));
+    p.cx += (p.cella.x0 + p.cella.x1) / 2 - (r.x0 + r.x1) / 2;
+    p.cy += (p.cella.y0 + p.cella.y1) / 2 - (r.y0 + r.y1) / 2;
+  };
+  pezzi.forEach(dentro);
+  const copre = (i) => {
+    const sopra = angoliPezzo(pezzi[i]);
+    for (let j = 0; j < i; j++) { const parte = parteDelPezzo(pezzi[j], pezzi[j].e); if (parte && siToccano(sopra, parte)) return true; }
+    return false;
+  };
+  for (let giro = 0; giro < 40; giro++) {
+    let tutto = true;
+    for (let i = 0; i < pezzi.length; i++) {
+      if (!copre(i)) continue;
+      tutto = false;
+      const p = pezzi[i];
+      // la foto di sopra si stringe un poco, si raddrizza e torna verso il suo posto
+      p.w *= 0.95; p.h *= 0.95; p.cornice = { l: p.cornice.l * 0.95, r: p.cornice.r * 0.95, t: p.cornice.t * 0.95, b: p.cornice.b * 0.95 };
+      p.angolo *= 0.8;
+      p.cx += ((p.cella.x0 + p.cella.x1) / 2 - p.cx) * 0.3; p.cy += ((p.cella.y0 + p.cella.y1) / 2 - p.cy) * 0.3;
+      dentro(p);
+    }
+    if (tutto) break;
+  }
+  // se resta qualche parte importante coperta (raro), ogni foto torna nella sua casella, dove non tocca nessuno
+  if (pezzi.some((_, i) => copre(i))) pezzi.forEach(nellaCasella);
+  return pezzi.map(({ e, ...p }) => p);
+}
+
 // ---- 95-fiamma.js
 // La fiamma (tappa 6): le braci accese diventano un collage sul foglio.
-// Lo stile è quello morbido (tappa 7): le foto si fondono lungo cuciture che seguono le loro forme.
+// Tre stili: morbido (tappa 7), con le foto fuse lungo cuciture che seguono le loro forme;
+// carta e istantanee (tappa 8), con le foto appoggiate sul foglio.
 // Il vortice e la fenice arrivano con le prossime tappe.
 // Passando sopra a una foto (o con la tastiera) si legge perché sta lì.
 const sezioneFiamma = document.getElementById('fiamma');
@@ -2532,7 +2716,7 @@ const nuvola = document.getElementById('nuvola');
 const fiammaStato = document.getElementById('fiamma-stato');
 const PROPORZIONE_FOGLIO = 3 / 2;
 
-const fiamma = { collage: null, elementi: [], braci: [], immagini: new Map(), giro: 0, inAttesa: false, accordo: false, cuciture: [] };
+const fiamma = { collage: null, elementi: [], braci: [], immagini: new Map(), giro: 0, inAttesa: false, accordo: false, cuciture: [], stile: 'morbido', pezzi: [] };
 
 const occhioFinito = () => cenere.occhioAssente || cenere.braci.every((b) => sguardoDi(b.foto) !== undefined || b.sguardoFallito);
 
@@ -2616,10 +2800,27 @@ function preparaTessere() {
     detto.textContent = perchePosto(t);
     li.setAttribute('aria-describedby', detto.id);
     li.append(detto);
-    li.style.left = `${t.x * 100}%`; li.style.top = `${t.y * 100}%`;
-    li.style.width = `${t.w * 100}%`; li.style.height = `${t.h * 100}%`;
     elencoTessere.append(li);
   });
+  posizionaTessere();
+}
+
+// Dove stanno le tessere sopra al disegno: le caselle, o i riquadri delle foto appoggiate
+function posizionaTessere(pezzi = null) {
+  for (const li of elencoTessere.children) {
+    const id = Number(li.dataset.foto);
+    let r;
+    if (pezzi) {
+      const k = pezzi.findIndex((p) => p.id === id), q = riquadro(angoliPezzo(pezzi[k]));
+      r = { x: q.x0 / PROPORZIONE_FOGLIO, y: q.y0, w: (q.x1 - q.x0) / PROPORZIONE_FOGLIO, h: q.y1 - q.y0 };
+      li.style.zIndex = k + 1;
+    } else {
+      r = fiamma.collage.tessere.find((t) => t.id === id);
+      li.style.zIndex = '';
+    }
+    li.style.left = `${r.x * 100}%`; li.style.top = `${r.y * 100}%`;
+    li.style.width = `${r.w * 100}%`; li.style.height = `${r.h * 100}%`;
+  }
 }
 
 // Il perché di un posto, in parole semplici
@@ -2687,6 +2888,10 @@ async function disegnaFoglio() {
   foglio.style.width = `${W}px`; foglio.style.height = `${H}px`;
   foglioTela.width = Wp; foglioTela.height = Hp;
   const g = foglioTela.getContext('2d');
+  foglio.dataset.stile = fiamma.stile;
+  if (fiamma.stile !== 'morbido') { await disegnaSparse(giro, g, Wp, Hp); return; }
+  posizionaTessere();
+  delete foglio.dataset.pezzi;
   const tessere = fiamma.collage.tessere;
   const celle = tessere.map((t) => ({ x0: Math.round(t.x * Wp), y0: Math.round(t.y * Hp), x1: Math.round((t.x + t.w) * Wp), y1: Math.round((t.y + t.h) * Hp) }));
   const fotoDi = (t) => fiamma.braci.find((b) => b.foto.id === t.id).foto;
@@ -2737,6 +2942,76 @@ async function disegnaFoglio() {
   foglio.dataset.pronto = giro;
 }
 
+// ---- Carta e istantanee: lo sfondo preso dalle foto, poi le foto appoggiate, con l'ombra
+async function disegnaSparse(giro, g, Wp, Hp) {
+  const inizio = performance.now();
+  const tessere = fiamma.collage.tessere;
+  const pezzi = disponiSparse(tessere, fiamma.elementi, { stile: fiamma.stile, proporzione: PROPORZIONE_FOGLIO, seme: fiamma.collage.seme });
+  fiamma.pezzi = pezzi;
+  posizionaTessere(pezzi);
+  const fotoDi = (id) => fiamma.braci.find((b) => b.foto.id === id).foto;
+  const miniature = new Map();
+  for (const t of tessere) miniature.set(t.id, await miniaturaDi(fotoDi(t.id)));
+  if (giro !== fiamma.giro) return;
+  const u = Hp;
+  // Lo sfondo: le foto stesse, piccolissime e poi ingrandite, quindi molto sfocate, e un po' scurite
+  const piccolo = new OffscreenCanvas(36, 24), pg = piccolo.getContext('2d');
+  for (const t of tessere) {
+    const img = miniature.get(t.id), q = t.taglio;
+    if (img) pg.drawImage(img, q.x * img.width, q.y * img.height, q.w * img.width, q.h * img.height, t.x * 36, t.y * 24, t.w * 36, t.h * 24);
+  }
+  const medio = new OffscreenCanvas(Math.max(1, Math.round(Wp / 16)), Math.max(1, Math.round(Hp / 16)));
+  medio.getContext('2d').drawImage(piccolo, 0, 0, medio.width, medio.height);
+  const tela = (img, p) => {
+    const w = Math.max(1, Math.round(p.w * u)), h = Math.max(1, Math.round(p.h * u)), f = p.finestra;
+    const c = new OffscreenCanvas(w, h);
+    if (img) c.getContext('2d').drawImage(img, f.x * img.width, f.y * img.height, f.w * img.width, f.h * img.height, 0, 0, w, h);
+    return c;
+  };
+  const disegna = (foto) => {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(medio, 0, 0, Wp, Hp);
+    g.fillStyle = 'rgba(22, 15, 12, 0.5)'; g.fillRect(0, 0, Wp, Hp);
+    for (const p of pezzi) {
+      const w = p.w * u, h = p.h * u, c = p.cornice;
+      g.save();
+      g.translate(p.cx * u, p.cy * u); g.rotate(p.angolo);
+      g.shadowColor = fiamma.stile === 'carta' ? 'rgba(0, 0, 0, 0.42)' : 'rgba(0, 0, 0, 0.5)';
+      g.shadowBlur = 0.016 * u; g.shadowOffsetX = 0.002 * u; g.shadowOffsetY = 0.006 * u;
+      if (fiamma.stile === 'istantanee') {
+        g.fillStyle = '#fbf8f1';
+        g.fillRect(-w / 2 - c.l * u, -h / 2 - c.t * u, w + (c.l + c.r) * u, h + (c.t + c.b) * u);
+        g.shadowColor = 'transparent';
+      }
+      g.drawImage(foto.get(p.id), -w / 2, -h / 2, w, h);
+      if (fiamma.stile === 'istantanee') { g.strokeStyle = 'rgba(0, 0, 0, 0.08)'; g.lineWidth = 1; g.strokeRect(-w / 2, -h / 2, w, h); }
+      g.restore();
+    }
+  };
+  disegna(new Map(pezzi.map((p) => [p.id, tela(miniature.get(p.id), p)])));
+  // Poi le foto lette dal file, alla misura che serve
+  const finali = new Map();
+  for (const p of pezzi) {
+    const img = await immagineDi(fotoDi(p.id), (p.w * u) / p.finestra.w);
+    if (giro !== fiamma.giro) return;
+    finali.set(p.id, tela(img, p));
+  }
+  if (fiamma.accordo) {
+    const dati = pezzi.map((p) => {
+      const c = finali.get(p.id), img = c.getContext('2d').getImageData(0, 0, c.width, c.height);
+      return { img, E: { x0: 0, y0: 0 }, cella: { x0: 0, y0: 0, x1: c.width, y1: c.height }, tela: c };
+    });
+    accordaColori(dati);
+    for (const d of dati) d.tela.getContext('2d').putImageData(d.img, 0, 0);
+  }
+  disegna(finali);
+  foglio.dataset.pezzi = JSON.stringify(pezzi.map((p) => ({ id: p.id, ruolo: p.ruolo, gradi: +(p.angolo * 180 / Math.PI).toFixed(2), ...riquadro(angoliPezzo(p)) })));
+  delete foglio.dataset.cuciture;
+  foglio.dataset.ms = Math.round(performance.now() - inizio);
+  foglio.dataset.pronto = giro;
+}
+
 // ---- La nuvoletta col perché
 function mostraNuvola(li) {
   const nome = document.createElement('strong');
@@ -2783,6 +3058,15 @@ function tornaAllaCenere() {
 document.getElementById('cmd-fiamma').addEventListener('click', accendiFiamma);
 document.getElementById('cmd-altra-fiamma').addEventListener('click', () => { componiFiamma(); });
 document.getElementById('cmd-torna-cenere').addEventListener('click', tornaAllaCenere);
+for (const scelta of document.querySelectorAll('input[name="stile"]')) {
+  scelta.addEventListener('change', () => {
+    if (!scelta.checked) return;
+    fiamma.stile = scelta.value;
+    annuncia(`Stile ${NOMI_STILI[fiamma.stile].toLowerCase()}.`);
+    nascondiNuvola();
+    disegnaFoglio();
+  });
+}
 const tastoAccordo = document.getElementById('cmd-accordo');
 tastoAccordo.addEventListener('click', () => {
   fiamma.accordo = !fiamma.accordo;

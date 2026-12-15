@@ -51,6 +51,7 @@ node strumenti/prova-fondamenta.mjs
 node strumenti/prova-cielo.mjs
 node strumenti/prova-cenere.mjs
 node strumenti/prova-occhio.mjs
+node strumenti/prova-gerarchia.mjs
 ```
 
 Le foto di prova sono disegnate dal codice in `strumenti/foto-prova.mjs`: quindici foto in tre giornate, di forme diverse, con la data di scatto scritta dentro come fa una fotocamera, più due foto quasi uguali e una mossa. `scriviFoto` scrive un elenco qualsiasi, anche foto senza data o in PNG. Mai foto vere di persone.
@@ -62,5 +63,11 @@ I modelli di intelligenza artificiale girano nel motore scritto in `motore/motor
 Nell'app l'occhio si prepara in `src/js/45-occhio.js`: due lavoratori, ciascuno con i tre modelli, guardano le braci appena cadute. Per ogni foto il motore trova i volti, che cosa mostra (modello A), persone, animali e oggetti (modello B), la nitidezza, la luce, la parte importante e un'impronta per i doppioni. I giudizi che dipendono da tutte le foto insieme, come «mossa» o «quasi uguale», si fanno nella pagina. I temi del modello A raccolgono le sue 1000 categorie in una trentina di cose da dire a parole.
 
 La pagina `prototipi/occhio.html` mette a confronto i due modelli sulle foto di una cartella. `prova-occhio.mjs` prova la pagina e l'occhio nell'app con le foto disegnate: i volti, la foto mossa, le due quasi uguali e la luce si trovano anche lì; i modelli A e B, fatti per le foto vere, sui disegni non riconoscono quasi niente, quindi per loro la prova controlla che rispondano, non che cosa rispondono.
+
+## La gerarchia
+
+`src/js/85-gerarchia.js` dà a ogni foto guardata un punteggio, partendo da 50: le persone e i volti in primo piano lo alzano, come la nitidezza rispetto alle altre foto, la buona luce e i colori vivi; una foto mossa, scura o doppia lo abbassa. Ogni voce diventa una parola del perché. La foto col punteggio più alto è la protagonista; le comprimarie sono da zero a tre, secondo quante braci sono accese; le altre sono il coro. Prima che l'occhio abbia finito non c'è gerarchia, tranne la protagonista scelta con un doppio clic o col tasto P.
+
+Quando l'occhio finisce, l'app spegne le foto mosse e i doppioni meno nitidi, ma solo la prima volta e solo se nessuno li ha toccati. La grandezza delle braci segue il ruolo, a parità di superficie qualunque sia la forma della foto. `prova-gerarchia.mjs` prova ruoli, grandezze, parole, doppio clic, tasto P e il ritorno alla cenere.
 
 Serve solo Node per montare. Per icone e prove servono Playwright e Chromium.

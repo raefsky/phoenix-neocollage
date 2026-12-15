@@ -248,6 +248,18 @@ button { font: inherit; color: inherit; }
 .brace.spenta:hover { border-color: rgba(255, 170, 90, .5); }
 /* Il soffio: mentre il mouse si ferma sopra, la brace spenta comincia a ravvivarsi */
 .brace.spenta.soffio img { filter: grayscale(.4) brightness(.75); transition: filter .35s; }
+/* La gerarchia: la protagonista arde più forte, con il bordo d'oro; le comprimarie un poco di più del coro */
+.brace.protagonista {
+  border: 2px solid var(--oro); z-index: 2;
+  box-shadow: 0 0 26px 6px rgba(255, 170, 60, .75), 0 0 70px 16px rgba(255, 100, 20, .35);
+  animation-name: arde-forte;
+}
+@keyframes arde-forte {
+  from { box-shadow: 0 0 22px 5px rgba(255, 160, 55, .65), 0 0 60px 12px rgba(255, 100, 20, .3); }
+  to { box-shadow: 0 0 32px 8px rgba(255, 190, 80, .85), 0 0 80px 18px rgba(255, 110, 25, .4); }
+}
+.brace.comprimaria { border-color: rgba(255, 210, 140, .95); z-index: 1; }
+.focolare.passaggio .brace { transition: filter .5s, box-shadow .5s, border-color .5s, left .5s ease, top .5s ease, width .5s ease, height .5s ease; }
 .brace.rifiuta { animation: rifiuta .45s; }
 @keyframes rifiuta { 25% { translate: -4px 0; } 75% { translate: 4px 0; } }
 
@@ -296,7 +308,7 @@ button { font: inherit; color: inherit; }
 .occhio-stato:empty { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .brace, .brace img, .brace.spenta.soffio img { animation: none; transition: none; }
+  .brace, .brace.protagonista, .focolare.passaggio .brace, .brace img, .brace.spenta.soffio img { animation: none; transition: none; }
   .brace.guardata::after { animation: none; background: rgba(255, 236, 190, .12); }
   .brace .parte { transition: none; }
   .misura-segno { transition: none; }
@@ -333,7 +345,7 @@ button { font: inherit; color: inherit; }
   <canvas class="carbone" id="carbone" aria-hidden="true"></canvas>
   <header class="testata">
     <h1 class="testata-titolo" id="titolo-cenere" tabindex="-1">La cenere</h1>
-    <p class="testata-conto" id="cenere-guida">Le braci accese entreranno nel collage. Un clic spegne una brace; passa sopra a una brace spenta per riaccenderla.</p>
+    <p class="testata-conto" id="cenere-guida">Le braci accese entreranno nel collage; la più grande sarà la protagonista. Un clic spegne una brace, passare sopra a una brace spenta la riaccende, un doppio clic (o il tasto P) la fa protagonista.</p>
   </header>
   <div class="focolare" id="focolare" role="group" aria-labelledby="titolo-cenere" aria-describedby="cenere-guida"></div>
   <p class="sguardo" id="sguardo" hidden aria-hidden="true"></p>
@@ -364,7 +376,7 @@ button { font: inherit; color: inherit; }
 
 <dialog class="scheda" id="scheda-info" aria-labelledby="titolo-info">
   <h2 id="titolo-info">Phoenix NeoCollage</h2>
-  <p class="scheda-versione">Versione 0.4.0</p>
+  <p class="scheda-versione">Versione 0.5.0</p>
   <h3>Le tue foto</h3>
   <p>Le foto restano sul tuo computer. L'app non le invia a nessuno: non c'è un server e non serve un account. Le foto originali non si toccano mai.</p>
   <h3>Licenza</h3>
@@ -765,18 +777,19 @@ function elenca(parti) {
   return `${parti.slice(0, -1).join(', ')} e ${parti[parti.length - 1]}`;
 }
 
-function descriviSguardo(r, giudizio, nomeDi) {
+// giaDetto: 'mossa' o 'doppione', quando il motivo è già stato detto prima (la brace spenta dall'occhio)
+function descriviSguardo(r, giudizio, nomeDi, giaDetto = null) {
   if (!r) return 'L\'occhio non è riuscito a guardare questa foto.';
   const frasi = [];
   const parti = cheCosaVede(r);
   frasi.push(parti.length ? `Vedo ${elenca(parti)}.` : 'Non riconosco niente di preciso.');
   const qualita = [];
-  if (giudizio?.mossa) qualita.push('è mossa o sfocata');
+  if (giudizio?.mossa && giaDetto !== 'mossa') qualita.push('è mossa o sfocata');
   if (r.luce.media < 50 || r.luce.scure > 0.5) qualita.push('è scura');
   else if (r.luce.bruciate > 0.25) qualita.push('ha zone bruciate dalla luce');
   if (qualita.length) { const q = elenca(qualita); frasi.push(`${q[0].toUpperCase()}${q.slice(1)}.`); }
-  else frasi.push('È nitida e ben illuminata.');
-  if (giudizio?.doppione) frasi.push(`È quasi uguale a «${nomeDi(giudizio.doppione)}», che è più nitida.`);
+  else if (giaDetto !== 'mossa') frasi.push('È nitida e ben illuminata.');
+  if (giudizio?.doppione && giaDetto !== 'doppione') frasi.push(`È quasi uguale a «${nomeDi(giudizio.doppione)}», che è più nitida.`);
   else if (giudizio?.uguale) frasi.push(`È quasi uguale a «${nomeDi(giudizio.uguale)}», ma questa è più nitida.`);
   return frasi.join(' ');
 }
@@ -1383,7 +1396,8 @@ window.addEventListener('resize', () => {
 // ---- 80-cenere.js
 // La cenere: le foto scelte nel cielo cadono e diventano braci.
 // Le braci accese entreranno nel collage, al massimo 30. Un clic spegne una brace;
-// passando sopra a una brace spenta la si riaccende. Tutto si fa anche con la tastiera.
+// passando sopra a una brace spenta la si riaccende; un doppio clic la fa protagonista.
+// La grandezza della brace mostra il suo ruolo (tappa 5). Tutto si fa anche con la tastiera.
 const MASSIMO_BRACI = 30;
 const sezioneCenere = document.getElementById('cenere');
 const focolare = document.getElementById('focolare');
@@ -1395,14 +1409,21 @@ const occhioStato = document.getElementById('occhio-stato');
 const sguardo = document.getElementById('sguardo');
 
 // Le braci spente restano spente anche tornando al cielo, finché non si apre un'altra cartella
-const cenere = { braci: [], spente: new Set(), cartella: null, cadendo: false };
+// Lo stesso per le braci toccate a mano (l'occhio non le spegne più) e per la protagonista scelta.
+const cenere = {
+  braci: [], spente: new Set(), toccate: new Set(), giudicate: new Set(), protagonista: null,
+  cartella: null, cadendo: false,
+};
 
 function braciAccese() { return cenere.braci.filter((b) => b.accesa).length; }
 
 // ---- Dal cielo alla cenere
 function faiCadere() {
   fermaCaduta();
-  if (cenere.cartella !== cielo.nomeCartella + cielo.foto.length) { cenere.spente = new Set(); cenere.cartella = cielo.nomeCartella + cielo.foto.length; }
+  if (cenere.cartella !== cielo.nomeCartella + cielo.foto.length) {
+    cenere.spente = new Set(); cenere.toccate = new Set(); cenere.giudicate = new Set(); cenere.protagonista = null;
+    cenere.cartella = cielo.nomeCartella + cielo.foto.length;
+  }
   const scelte = cielo.foto.filter((f) => cielo.scelte.has(f.id)).sort((a, b) => a.data - b.data);
   // Da dove cadono: la posizione di ogni stella sullo schermo
   const partenze = new Map();
@@ -1489,29 +1510,16 @@ function disponiBraci() {
     const l = Math.min((W - 40) / c, (H - 30) / righe / 0.8, 230);
     if (l > lato) { lato = l; colonne = c; }
   }
-  const righe = Math.ceil(n / colonne);
-  const cella = lato;
-  const altezzaCella = cella * 0.8;
-  const y0 = Math.max(10, (H - righe * altezzaCella) / 2);
   cenere.colonne = colonne;
+  cenere.cella = lato;
   cenere.braci.forEach((b, k) => {
-    const riga = Math.floor(k / colonne), col = k % colonne;
-    const inRiga = riga === righe - 1 ? n - riga * colonne : colonne;
-    const x0 = (W - inRiga * cella) / 2;
     const f = b.foto;
-    const massimo = cella * 0.74, massimoAlto = altezzaCella * 0.78;
-    const s = Math.min(massimo / f.w, massimoAlto / f.h);
-    const w = Math.round(f.w * s), h = Math.round(f.h * s);
-    const cx = x0 + col * cella + cella / 2 + Math.sin(k * 7.1) * cella * 0.04;
-    const cy = y0 + riga * altezzaCella + altezzaCella / 2 + Math.cos(k * 5.3) * altezzaCella * 0.05;
     const tasto = document.createElement('button');
     tasto.type = 'button';
     tasto.className = 'brace';
     tasto.dataset.foto = f.id;
     tasto.tabIndex = k === 0 ? 0 : -1;
     tasto.setAttribute('aria-label', f.nome);
-    tasto.style.left = `${cx - w / 2}px`; tasto.style.top = `${cy - h / 2}px`;
-    tasto.style.width = `${w}px`; tasto.style.height = `${h}px`;
     tasto.style.setProperty('--storto', `${(Math.sin(k * 3.3) * 2.6).toFixed(2)}deg`);
     tasto.style.setProperty('--fase', `${((k * 0.53) % 2).toFixed(2)}s`);
     const img = document.createElement('img');
@@ -1528,11 +1536,47 @@ function disponiBraci() {
     segnaBrace(b);
     mostraSguardoBrace(b);
   });
+  posizionaBraci(false);
+}
+
+// Dove sta ogni brace e quanto è grande: la protagonista riempie la sua casella,
+// le comprimarie un po' meno, il coro e le spente ancora meno.
+const GRANDEZZA = { protagonista: 1, comprimaria: 0.84, coro: 0.66, spenta: 0.62, nessuno: 0.74 };
+function posizionaBraci(conPassaggio = true) {
+  const W = focolare.clientWidth, H = focolare.clientHeight;
+  const n = cenere.braci.length, colonne = cenere.colonne, cella = cenere.cella;
+  const righe = Math.ceil(n / colonne);
+  const altezzaCella = cella * 0.8;
+  const y0 = Math.max(10, (H - righe * altezzaCella) / 2);
+  focolare.classList.toggle('passaggio', conPassaggio && !menoMovimento.matches);
+  cenere.braci.forEach((b, k) => {
+    const riga = Math.floor(k / colonne), col = k % colonne;
+    const inRiga = riga === righe - 1 ? n - riga * colonne : colonne;
+    const x0 = (W - inRiga * cella) / 2;
+    const f = b.foto;
+    const g = GRANDEZZA[b.accesa ? b.ruolo || 'nessuno' : 'spenta'];
+    // Stessa superficie per lo stesso ruolo, qualunque sia la forma della foto; mai oltre la cella
+    const s = Math.min((cella * 0.7 * g) / Math.sqrt(f.w * f.h), (cella * 0.97) / f.w, (altezzaCella * 0.98) / f.h);
+    const w = Math.round(f.w * s), h = Math.round(f.h * s);
+    const cx = x0 + col * cella + cella / 2 + Math.sin(k * 7.1) * cella * 0.04 * (1 - g / 2);
+    const cy = y0 + riga * altezzaCella + altezzaCella / 2 + Math.cos(k * 5.3) * altezzaCella * 0.05 * (1 - g / 2);
+    b.tasto.style.left = `${cx - w / 2}px`; b.tasto.style.top = `${cy - h / 2}px`;
+    b.tasto.style.width = `${w}px`; b.tasto.style.height = `${h}px`;
+  });
+}
+
+// Dopo ogni cambiamento: nuovi ruoli, nuove grandezze, nuove parole
+function ridaiRuoli() {
+  assegnaRuoli();
+  for (const b of cenere.braci) { segnaBrace(b); mostraSguardoBrace(b); }
+  posizionaBraci();
 }
 
 function segnaBrace(b) {
   b.tasto.setAttribute('aria-pressed', b.accesa ? 'true' : 'false');
   b.tasto.classList.toggle('spenta', !b.accesa);
+  b.tasto.classList.toggle('protagonista', b.accesa && b.ruolo === 'protagonista');
+  b.tasto.classList.toggle('comprimaria', b.accesa && b.ruolo === 'comprimaria');
 }
 
 // ---- La caduta: ogni stella scende al suo posto e si accende
@@ -1600,9 +1644,11 @@ function accendi(b) {
     return false;
   }
   b.accesa = true;
-  segnaBrace(b);
+  b.spentaDallOcchio = null;
+  cenere.toccate.add(b.foto.id);
   scintille(b.tasto, 10);
   misuraAvviso.textContent = '';
+  ridaiRuoli();
   aggiornaMisura();
   return true;
 }
@@ -1610,22 +1656,39 @@ function accendi(b) {
 function spegni(b) {
   if (!b.accesa) return;
   b.accesa = false;
-  segnaBrace(b);
+  cenere.toccate.add(b.foto.id);
+  if (cenere.protagonista === b.foto.id) cenere.protagonista = null;
   scintille(b.tasto, 8, true);
   misuraAvviso.textContent = '';
+  ridaiRuoli();
   aggiornaMisura();
 }
 
+// «Soffiare forte»: la brace diventa protagonista (e si accende, se era spenta)
+function soffiaForte(b) {
+  if (!b.accesa && !accendi(b)) return;
+  cenere.protagonista = b.foto.id;
+  cenere.toccate.add(b.foto.id);
+  ridaiRuoli();
+  scintille(b.tasto, 26);
+  if (!menoMovimento.matches) b.tasto.animate([{ filter: 'brightness(2.2)' }, { filter: 'brightness(1)' }], { duration: 700, easing: 'ease-out' });
+  annuncia(`«${nomeSenzaEstensione(b.foto)}» ora è la protagonista.`);
+}
+
+// Un clic spegne, ma solo dopo un attimo: se arriva il secondo clic è un doppio clic, «soffiare forte»
+let attesaClic = 0;
 focolare.addEventListener('click', (e) => {
   const b = braceDi(e.target);
   if (!b) return;
-  if (b.accesa) {
+  clearTimeout(attesaClic);
+  if (e.detail >= 2) { soffiaForte(b); return; }
+  if (!b.accesa) { accendi(b); return; }
+  if (e.detail === 0) { spegni(b); return; } // dalla tastiera: subito
+  attesaClic = setTimeout(() => {
     spegni(b);
     // finché il mouse resta sopra, la brace appena spenta non si riaccende da sola
-    b.appenaSpenta = e.detail > 0;
-  } else {
-    accendi(b);
-  }
+    b.appenaSpenta = true;
+  }, 260);
 });
 
 // Passando sopra a una brace spenta la si riaccende, dopo un attimo: un passaggio veloce non basta
@@ -1652,6 +1715,7 @@ focolare.addEventListener('keydown', (e) => {
   const i = cenere.braci.indexOf(b), n = cenere.braci.length, c = cenere.colonne || 1;
   const passo = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: c, ArrowUp: -c }[e.key];
   let j = null;
+  if (e.key === 'p' || e.key === 'P') { e.preventDefault(); soffiaForte(b); return; }
   if (passo) j = Math.max(0, Math.min(n - 1, i + passo));
   else if (e.key === 'Home') j = 0;
   else if (e.key === 'End') j = n - 1;
@@ -1706,9 +1770,10 @@ function avviaOcchio() {
   const fatte = () => cenere.braci.filter((b) => sguardoDi(b.foto) !== undefined || b.sguardoFallito).length;
   const aggiorna = () => {
     const n = fatte(), tutte = cenere.braci.length;
-    occhioStato.textContent = (n < tutte ? `L'occhio guarda le braci: ${n} su ${tutte}.` : 'L\'occhio ha guardato tutte le braci. Passa sopra a una brace per sapere che cosa vede.')
+    occhioStato.textContent = (n < tutte ? `L'occhio guarda le braci: ${n} su ${tutte}.` : `L'occhio ha guardato tutte le braci. ${cenere.riassunto ? `${cenere.riassunto} ` : ''}Passa sopra a una brace per sapere perché.`)
       + (occhio.conModelli ? '' : ' Senza i modelli, che si scaricano la prima volta, l\'occhio vede solo nitidezza e luce.');
   };
+  cenere.riassunto = '';
   occhioStato.textContent = 'L\'occhio si prepara a guardare le braci…';
   guardaFotoConOcchio(elenco, (foto, r) => {
     const b = cenere.braci.find((k) => k.foto === foto);
@@ -1720,7 +1785,15 @@ function avviaOcchio() {
     aggiorna();
     const prossima = cenere.braci.find((k) => sguardoDi(k.foto) === undefined && !k.sguardoFallito);
     prossima?.tasto?.classList.add('guardata');
-    if (fatte() === cenere.braci.length) annuncia('L\'occhio ha guardato tutte le braci.');
+    if (fatte() === cenere.braci.length) {
+      const riassunto = concludiOcchio();
+      for (const k of cenere.braci) { segnaBrace(k); mostraSguardoBrace(k); }
+      posizionaBraci();
+      aggiornaMisura(false);
+      cenere.riassunto = riassunto;
+      aggiorna();
+      annuncia(`L'occhio ha guardato tutte le braci. ${riassunto}`);
+    }
   }).then((partito) => {
     if (partito === false && !sezioneCenere.hidden && occhio.giro !== null) occhioStato.textContent = 'Questo browser non permette all\'occhio di guardare le foto.';
     else if (!sezioneCenere.hidden) {
@@ -1737,7 +1810,8 @@ function mostraSguardoBrace(b) {
   const r = sguardoDi(b.foto);
   const detto = b.tasto.querySelector(`#sguardo-${b.foto.id}`), parte = b.tasto.querySelector('.parte');
   if (r === undefined && !b.sguardoFallito) { detto.textContent = 'L\'occhio non l\'ha ancora guardata.'; parte.hidden = true; return; }
-  detto.textContent = descriviSguardo(r, giudiziOcchio.get(b.foto), nomeSenzaEstensione);
+  const ruolo = perche(b);
+  detto.textContent = `${ruolo ? `${ruolo} ` : ''}${descriviSguardo(r, giudiziOcchio.get(b.foto), nomeSenzaEstensione, b.accesa ? null : b.spentaDallOcchio?.startsWith('è mossa') ? 'mossa' : b.spentaDallOcchio ? 'doppione' : null)}`;
   b.tasto.classList.toggle('mossa', !!giudiziOcchio.get(b.foto)?.mossa);
   if (r?.parte) {
     parte.style.left = `${r.parte.x * 100}%`; parte.style.top = `${r.parte.y * 100}%`;
@@ -1772,6 +1846,150 @@ focolare.addEventListener('pointerout', (e) => {
 focolare.addEventListener('focusin', (e) => { const b = braceDi(e.target); if (b && e.target.matches(':focus-visible')) mostraSguardo(b); });
 focolare.addEventListener('focusout', nascondiSguardo);
 focolare.addEventListener('scroll', nascondiSguardo);
+
+// ---- 85-gerarchia.js
+// La gerarchia (tappa 5): ogni foto riceve un punteggio da ciò che ha visto l'occhio.
+// Tra le braci accese, la migliore è la protagonista, poche sono comprimarie, le altre fanno il coro.
+// «Soffiare forte» (doppio clic, o il tasto P) fa protagonista la brace che si vuole.
+// L'app dice sempre perché, con parole semplici.
+
+// Le persone che l'occhio ha visto in una foto: i volti, o le persone intere se sono di più
+function personeIn(r) {
+  return Math.max(r.volti.length, r.chi.filter((c) => c.cosa === 'person' && c.quanto >= 0.5).length);
+}
+
+// Quanto sono vivi i colori, dalla foto ridotta a 8×8 (la misura di Hasler e Süsstrunk)
+function vivacita(colori) {
+  if (!colori) return 0;
+  const rg = [], yb = [];
+  for (let i = 0; i < colori.length; i += 3) {
+    rg.push(colori[i] - colori[i + 1]);
+    yb.push((colori[i] + colori[i + 1]) / 2 - colori[i + 2]);
+  }
+  const media = (v) => v.reduce((a, b) => a + b, 0) / v.length;
+  const scarto = (v) => { const m = media(v); return Math.sqrt(media(v.map((x) => (x - m) ** 2))); };
+  return Math.hypot(scarto(rg), scarto(yb)) + 0.3 * Math.hypot(media(rg), media(yb));
+}
+
+// Il punteggio di una foto, con i suoi pregi e difetti in parole.
+// mediana: la nitidezza tipica delle foto scelte, per giudicare questa rispetto alle altre.
+function valutaFoto(r, giudizio, mediana, nomeDi) {
+  const pregi = [], difetti = [];
+  if (!r) return { punti: 30, pregi, difetti };
+  let punti = 50;
+  const persone = personeIn(r);
+  if (persone) {
+    punti += persone === 1 ? 12 : persone <= 6 ? 18 : 14;
+    pregi.push(persone === 1 ? 'una persona' : persone <= 6 ? `${NUMERI[persone]} persone` : 'tante persone');
+  }
+  const volto = Math.max(0, ...r.volti.map((v) => Math.sqrt(v.w * v.h)));
+  if (volto >= 0.15) { punti += Math.min(12, volto * 40); pregi.push(r.volti.length > 1 ? 'volti in primo piano' : 'un volto in primo piano'); }
+  // Il tema, se l'occhio lo riconosce con sicurezza
+  const vede = cheCosaVede(r).filter((p) => !/person/.test(p));
+  if (vede.length) { punti += 6; pregi.push(vede[0]); }
+  // Nitidezza: rispetto alle altre foto
+  const rapporto = mediana > 0 ? Math.log2(Math.max(r.nitidezza, 0.01) / mediana) : 0;
+  punti += 10 * Math.max(-1, Math.min(1, rapporto));
+  if (giudizio?.mossa) { punti -= 30; difetti.push('è mossa'); }
+  else if (rapporto > -0.4) pregi.push('nitida');
+  // Luce
+  if (r.luce.media < 50 || r.luce.scure > 0.5) { punti -= 12; difetti.push('è scura'); }
+  else if (r.luce.bruciate > 0.25) { punti -= 8; difetti.push('ha troppa luce'); }
+  else if (r.luce.media >= 70 && r.luce.media <= 200) { punti += 3; pregi.push('ben illuminata'); }
+  // Colori vivi
+  const vivi = vivacita(r.colori);
+  punti += Math.min(6, vivi / 12);
+  if (vivi >= 60) pregi.push('colori vivi');
+  // Tra due quasi uguali conta solo la migliore
+  if (giudizio?.doppione) { punti -= 25; difetti.push(`è quasi uguale a «${nomeDi(giudizio.doppione)}», che è più nitida`); }
+  return { punti: Math.round(punti * 10) / 10, pregi, difetti };
+}
+
+// Quante comprimarie, secondo quante braci sono accese
+function quanteComprimarie(n) {
+  if (n <= 2) return 0;
+  if (n <= 4) return 1;
+  if (n <= 9) return 2;
+  return 3;
+}
+
+// Assegna i ruoli alle braci accese. Senza lo sguardo dell'occhio non c'è gerarchia,
+// a meno che una protagonista non l'abbia scelta chi usa l'app.
+function assegnaRuoli() {
+  const accese = cenere.braci.filter((b) => b.accesa);
+  for (const b of cenere.braci) b.ruolo = null;
+  const scelta = accese.find((b) => b.foto.id === cenere.protagonista);
+  const pronte = cenere.braci.every((b) => b.valutazione);
+  if (!pronte) { if (scelta) scelta.ruolo = 'protagonista'; return; }
+  const ordine = [...accese].sort((a, b) => b.valutazione.punti - a.valutazione.punti || a.foto.data - b.foto.data);
+  const protagonista = scelta || ordine[0];
+  if (!protagonista) return;
+  protagonista.ruolo = 'protagonista';
+  const altre = ordine.filter((b) => b !== protagonista);
+  altre.forEach((b, i) => { b.ruolo = i < quanteComprimarie(accese.length) ? 'comprimaria' : 'coro'; });
+}
+
+// Valuta tutte le braci, quando l'occhio le ha guardate
+function valutaBraci() {
+  const nitide = cenere.braci.map((b) => sguardoDi(b.foto)?.nitidezza).filter((v) => v !== undefined).sort((a, b) => a - b);
+  const mediana = nitide.length ? nitide[Math.floor(nitide.length / 2)] : 0;
+  for (const b of cenere.braci) {
+    const r = sguardoDi(b.foto);
+    b.valutazione = r === undefined && !b.sguardoFallito ? null : valutaFoto(r, giudiziOcchio.get(b.foto), mediana, nomeSenzaEstensione);
+  }
+}
+
+// Il perché, in parole semplici
+function perche(b) {
+  const v = b.valutazione;
+  const scelta = b.foto.id === cenere.protagonista;
+  if (!b.accesa) {
+    if (b.spentaDallOcchio) return `L'ho spenta perché ${b.spentaDallOcchio}. Se la vuoi, riaccendila.`;
+    return 'È spenta: non entrerà nel collage.';
+  }
+  const pregi = v?.pregi.length ? elenca(v.pregi.slice(0, 3)) : '';
+  if (b.ruolo === 'protagonista') {
+    if (scelta) return 'È la protagonista: l\'hai scelta tu.';
+    return `È la protagonista${pregi ? `: ${pregi}` : ''}.`;
+  }
+  if (b.ruolo === 'comprimaria') return `È una comprimaria${pregi ? `: ${pregi}` : ''}.`;
+  if (b.ruolo === 'coro') {
+    const difetti = v?.difetti.length ? elenca(v.difetti) : '';
+    return `Fa parte del coro${difetti ? `: ${difetti}` : ''}.`;
+  }
+  return '';
+}
+
+// Quando l'occhio ha finito: spegne le foto mosse e i doppioni peggiori, se nessuno le ha toccate,
+// poi dà i ruoli. Torna il riassunto in parole.
+function concludiOcchio() {
+  valutaBraci();
+  const spente = { mossa: 0, doppione: 0 };
+  for (const b of cenere.braci) {
+    if (!b.accesa || cenere.toccate.has(b.foto.id) || cenere.giudicate.has(b.foto.id)) continue;
+    const g = giudiziOcchio.get(b.foto);
+    let motivo = null;
+    if (g?.mossa) { motivo = 'è mossa o sfocata'; spente.mossa++; }
+    else if (g?.doppione) { motivo = `è quasi uguale a «${nomeSenzaEstensione(g.doppione)}», che è più nitida`; spente.doppione++; }
+    if (!motivo) continue;
+    b.accesa = false;
+    b.spentaDallOcchio = motivo;
+    segnaBrace(b);
+  }
+  for (const b of cenere.braci) cenere.giudicate.add(b.foto.id);
+  assegnaRuoli();
+  const parti = [];
+  const n = spente.mossa + spente.doppione;
+  if (n) {
+    const motivi = [];
+    if (spente.mossa) motivi.push(spente.mossa === 1 ? 'una mossa' : `${spente.mossa} mosse`);
+    if (spente.doppione) motivi.push(spente.doppione === 1 ? 'una quasi uguale a un\'altra più nitida' : `${spente.doppione} quasi uguali ad altre più nitide`);
+    parti.push(`Ho spento ${n === 1 ? 'una brace' : `${n} braci`}: ${elenca(motivi)}.`);
+  }
+  const p = cenere.braci.find((b) => b.ruolo === 'protagonista');
+  if (p) parti.push(`La protagonista è «${nomeSenzaEstensione(p.foto)}».`);
+  return parti.join(' ');
+}
 
 })();
 </script>

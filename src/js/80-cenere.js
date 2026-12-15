@@ -1,6 +1,7 @@
 // La cenere: le foto scelte nel cielo cadono e diventano braci.
 // Le braci accese entreranno nel collage, al massimo 30. Un clic spegne una brace;
-// passando sopra a una brace spenta la si riaccende. Tutto si fa anche con la tastiera.
+// passando sopra a una brace spenta la si riaccende; un doppio clic la fa protagonista.
+// La grandezza della brace mostra il suo ruolo (tappa 5). Tutto si fa anche con la tastiera.
 const MASSIMO_BRACI = 30;
 const sezioneCenere = document.getElementById('cenere');
 const focolare = document.getElementById('focolare');
@@ -12,14 +13,21 @@ const occhioStato = document.getElementById('occhio-stato');
 const sguardo = document.getElementById('sguardo');
 
 // Le braci spente restano spente anche tornando al cielo, finché non si apre un'altra cartella
-const cenere = { braci: [], spente: new Set(), cartella: null, cadendo: false };
+// Lo stesso per le braci toccate a mano (l'occhio non le spegne più) e per la protagonista scelta.
+const cenere = {
+  braci: [], spente: new Set(), toccate: new Set(), giudicate: new Set(), protagonista: null,
+  cartella: null, cadendo: false,
+};
 
 function braciAccese() { return cenere.braci.filter((b) => b.accesa).length; }
 
 // ---- Dal cielo alla cenere
 function faiCadere() {
   fermaCaduta();
-  if (cenere.cartella !== cielo.nomeCartella + cielo.foto.length) { cenere.spente = new Set(); cenere.cartella = cielo.nomeCartella + cielo.foto.length; }
+  if (cenere.cartella !== cielo.nomeCartella + cielo.foto.length) {
+    cenere.spente = new Set(); cenere.toccate = new Set(); cenere.giudicate = new Set(); cenere.protagonista = null;
+    cenere.cartella = cielo.nomeCartella + cielo.foto.length;
+  }
   const scelte = cielo.foto.filter((f) => cielo.scelte.has(f.id)).sort((a, b) => a.data - b.data);
   // Da dove cadono: la posizione di ogni stella sullo schermo
   const partenze = new Map();
@@ -106,29 +114,16 @@ function disponiBraci() {
     const l = Math.min((W - 40) / c, (H - 30) / righe / 0.8, 230);
     if (l > lato) { lato = l; colonne = c; }
   }
-  const righe = Math.ceil(n / colonne);
-  const cella = lato;
-  const altezzaCella = cella * 0.8;
-  const y0 = Math.max(10, (H - righe * altezzaCella) / 2);
   cenere.colonne = colonne;
+  cenere.cella = lato;
   cenere.braci.forEach((b, k) => {
-    const riga = Math.floor(k / colonne), col = k % colonne;
-    const inRiga = riga === righe - 1 ? n - riga * colonne : colonne;
-    const x0 = (W - inRiga * cella) / 2;
     const f = b.foto;
-    const massimo = cella * 0.74, massimoAlto = altezzaCella * 0.78;
-    const s = Math.min(massimo / f.w, massimoAlto / f.h);
-    const w = Math.round(f.w * s), h = Math.round(f.h * s);
-    const cx = x0 + col * cella + cella / 2 + Math.sin(k * 7.1) * cella * 0.04;
-    const cy = y0 + riga * altezzaCella + altezzaCella / 2 + Math.cos(k * 5.3) * altezzaCella * 0.05;
     const tasto = document.createElement('button');
     tasto.type = 'button';
     tasto.className = 'brace';
     tasto.dataset.foto = f.id;
     tasto.tabIndex = k === 0 ? 0 : -1;
     tasto.setAttribute('aria-label', f.nome);
-    tasto.style.left = `${cx - w / 2}px`; tasto.style.top = `${cy - h / 2}px`;
-    tasto.style.width = `${w}px`; tasto.style.height = `${h}px`;
     tasto.style.setProperty('--storto', `${(Math.sin(k * 3.3) * 2.6).toFixed(2)}deg`);
     tasto.style.setProperty('--fase', `${((k * 0.53) % 2).toFixed(2)}s`);
     const img = document.createElement('img');
@@ -145,11 +140,47 @@ function disponiBraci() {
     segnaBrace(b);
     mostraSguardoBrace(b);
   });
+  posizionaBraci(false);
+}
+
+// Dove sta ogni brace e quanto è grande: la protagonista riempie la sua casella,
+// le comprimarie un po' meno, il coro e le spente ancora meno.
+const GRANDEZZA = { protagonista: 1, comprimaria: 0.84, coro: 0.66, spenta: 0.62, nessuno: 0.74 };
+function posizionaBraci(conPassaggio = true) {
+  const W = focolare.clientWidth, H = focolare.clientHeight;
+  const n = cenere.braci.length, colonne = cenere.colonne, cella = cenere.cella;
+  const righe = Math.ceil(n / colonne);
+  const altezzaCella = cella * 0.8;
+  const y0 = Math.max(10, (H - righe * altezzaCella) / 2);
+  focolare.classList.toggle('passaggio', conPassaggio && !menoMovimento.matches);
+  cenere.braci.forEach((b, k) => {
+    const riga = Math.floor(k / colonne), col = k % colonne;
+    const inRiga = riga === righe - 1 ? n - riga * colonne : colonne;
+    const x0 = (W - inRiga * cella) / 2;
+    const f = b.foto;
+    const g = GRANDEZZA[b.accesa ? b.ruolo || 'nessuno' : 'spenta'];
+    // Stessa superficie per lo stesso ruolo, qualunque sia la forma della foto; mai oltre la cella
+    const s = Math.min((cella * 0.7 * g) / Math.sqrt(f.w * f.h), (cella * 0.97) / f.w, (altezzaCella * 0.98) / f.h);
+    const w = Math.round(f.w * s), h = Math.round(f.h * s);
+    const cx = x0 + col * cella + cella / 2 + Math.sin(k * 7.1) * cella * 0.04 * (1 - g / 2);
+    const cy = y0 + riga * altezzaCella + altezzaCella / 2 + Math.cos(k * 5.3) * altezzaCella * 0.05 * (1 - g / 2);
+    b.tasto.style.left = `${cx - w / 2}px`; b.tasto.style.top = `${cy - h / 2}px`;
+    b.tasto.style.width = `${w}px`; b.tasto.style.height = `${h}px`;
+  });
+}
+
+// Dopo ogni cambiamento: nuovi ruoli, nuove grandezze, nuove parole
+function ridaiRuoli() {
+  assegnaRuoli();
+  for (const b of cenere.braci) { segnaBrace(b); mostraSguardoBrace(b); }
+  posizionaBraci();
 }
 
 function segnaBrace(b) {
   b.tasto.setAttribute('aria-pressed', b.accesa ? 'true' : 'false');
   b.tasto.classList.toggle('spenta', !b.accesa);
+  b.tasto.classList.toggle('protagonista', b.accesa && b.ruolo === 'protagonista');
+  b.tasto.classList.toggle('comprimaria', b.accesa && b.ruolo === 'comprimaria');
 }
 
 // ---- La caduta: ogni stella scende al suo posto e si accende
@@ -217,9 +248,11 @@ function accendi(b) {
     return false;
   }
   b.accesa = true;
-  segnaBrace(b);
+  b.spentaDallOcchio = null;
+  cenere.toccate.add(b.foto.id);
   scintille(b.tasto, 10);
   misuraAvviso.textContent = '';
+  ridaiRuoli();
   aggiornaMisura();
   return true;
 }
@@ -227,22 +260,39 @@ function accendi(b) {
 function spegni(b) {
   if (!b.accesa) return;
   b.accesa = false;
-  segnaBrace(b);
+  cenere.toccate.add(b.foto.id);
+  if (cenere.protagonista === b.foto.id) cenere.protagonista = null;
   scintille(b.tasto, 8, true);
   misuraAvviso.textContent = '';
+  ridaiRuoli();
   aggiornaMisura();
 }
 
+// «Soffiare forte»: la brace diventa protagonista (e si accende, se era spenta)
+function soffiaForte(b) {
+  if (!b.accesa && !accendi(b)) return;
+  cenere.protagonista = b.foto.id;
+  cenere.toccate.add(b.foto.id);
+  ridaiRuoli();
+  scintille(b.tasto, 26);
+  if (!menoMovimento.matches) b.tasto.animate([{ filter: 'brightness(2.2)' }, { filter: 'brightness(1)' }], { duration: 700, easing: 'ease-out' });
+  annuncia(`«${nomeSenzaEstensione(b.foto)}» ora è la protagonista.`);
+}
+
+// Un clic spegne, ma solo dopo un attimo: se arriva il secondo clic è un doppio clic, «soffiare forte»
+let attesaClic = 0;
 focolare.addEventListener('click', (e) => {
   const b = braceDi(e.target);
   if (!b) return;
-  if (b.accesa) {
+  clearTimeout(attesaClic);
+  if (e.detail >= 2) { soffiaForte(b); return; }
+  if (!b.accesa) { accendi(b); return; }
+  if (e.detail === 0) { spegni(b); return; } // dalla tastiera: subito
+  attesaClic = setTimeout(() => {
     spegni(b);
     // finché il mouse resta sopra, la brace appena spenta non si riaccende da sola
-    b.appenaSpenta = e.detail > 0;
-  } else {
-    accendi(b);
-  }
+    b.appenaSpenta = true;
+  }, 260);
 });
 
 // Passando sopra a una brace spenta la si riaccende, dopo un attimo: un passaggio veloce non basta
@@ -269,6 +319,7 @@ focolare.addEventListener('keydown', (e) => {
   const i = cenere.braci.indexOf(b), n = cenere.braci.length, c = cenere.colonne || 1;
   const passo = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: c, ArrowUp: -c }[e.key];
   let j = null;
+  if (e.key === 'p' || e.key === 'P') { e.preventDefault(); soffiaForte(b); return; }
   if (passo) j = Math.max(0, Math.min(n - 1, i + passo));
   else if (e.key === 'Home') j = 0;
   else if (e.key === 'End') j = n - 1;
@@ -323,9 +374,10 @@ function avviaOcchio() {
   const fatte = () => cenere.braci.filter((b) => sguardoDi(b.foto) !== undefined || b.sguardoFallito).length;
   const aggiorna = () => {
     const n = fatte(), tutte = cenere.braci.length;
-    occhioStato.textContent = (n < tutte ? `L'occhio guarda le braci: ${n} su ${tutte}.` : 'L\'occhio ha guardato tutte le braci. Passa sopra a una brace per sapere che cosa vede.')
+    occhioStato.textContent = (n < tutte ? `L'occhio guarda le braci: ${n} su ${tutte}.` : `L'occhio ha guardato tutte le braci. ${cenere.riassunto ? `${cenere.riassunto} ` : ''}Passa sopra a una brace per sapere perché.`)
       + (occhio.conModelli ? '' : ' Senza i modelli, che si scaricano la prima volta, l\'occhio vede solo nitidezza e luce.');
   };
+  cenere.riassunto = '';
   occhioStato.textContent = 'L\'occhio si prepara a guardare le braci…';
   guardaFotoConOcchio(elenco, (foto, r) => {
     const b = cenere.braci.find((k) => k.foto === foto);
@@ -337,7 +389,15 @@ function avviaOcchio() {
     aggiorna();
     const prossima = cenere.braci.find((k) => sguardoDi(k.foto) === undefined && !k.sguardoFallito);
     prossima?.tasto?.classList.add('guardata');
-    if (fatte() === cenere.braci.length) annuncia('L\'occhio ha guardato tutte le braci.');
+    if (fatte() === cenere.braci.length) {
+      const riassunto = concludiOcchio();
+      for (const k of cenere.braci) { segnaBrace(k); mostraSguardoBrace(k); }
+      posizionaBraci();
+      aggiornaMisura(false);
+      cenere.riassunto = riassunto;
+      aggiorna();
+      annuncia(`L'occhio ha guardato tutte le braci. ${riassunto}`);
+    }
   }).then((partito) => {
     if (partito === false && !sezioneCenere.hidden && occhio.giro !== null) occhioStato.textContent = 'Questo browser non permette all\'occhio di guardare le foto.';
     else if (!sezioneCenere.hidden) {
@@ -354,7 +414,8 @@ function mostraSguardoBrace(b) {
   const r = sguardoDi(b.foto);
   const detto = b.tasto.querySelector(`#sguardo-${b.foto.id}`), parte = b.tasto.querySelector('.parte');
   if (r === undefined && !b.sguardoFallito) { detto.textContent = 'L\'occhio non l\'ha ancora guardata.'; parte.hidden = true; return; }
-  detto.textContent = descriviSguardo(r, giudiziOcchio.get(b.foto), nomeSenzaEstensione);
+  const ruolo = perche(b);
+  detto.textContent = `${ruolo ? `${ruolo} ` : ''}${descriviSguardo(r, giudiziOcchio.get(b.foto), nomeSenzaEstensione, b.accesa ? null : b.spentaDallOcchio?.startsWith('è mossa') ? 'mossa' : b.spentaDallOcchio ? 'doppione' : null)}`;
   b.tasto.classList.toggle('mossa', !!giudiziOcchio.get(b.foto)?.mossa);
   if (r?.parte) {
     parte.style.left = `${r.parte.x * 100}%`; parte.style.top = `${r.parte.y * 100}%`;

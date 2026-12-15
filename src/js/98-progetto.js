@@ -7,12 +7,12 @@
 // cartelle, il file si scarica. Aprendo una cartella con un progetto, l'app chiede se riaprirlo.
 const FORMATO_PROGETTO = 1;
 const VERSIONE_APP = '@@versione@@';
-const progetto = { file: null, nome: '', firma: null, salvando: false };
+const progetto = { file: null, nome: '', firma: null, salvando: false, portatile: false, inAttesa: null };
 const schedaProgetti = document.getElementById('scheda-progetti');
 const elencoProgetti = document.getElementById('elenco-progetti');
 
 function nuovaCartellaPerIlProgetto() {
-  progetto.file = null; progetto.nome = ''; progetto.firma = null;
+  progetto.file = null; progetto.nome = ''; progetto.firma = null; progetto.portatile = false;
 }
 
 // ---- Ciò che il progetto ricorda
@@ -56,15 +56,15 @@ async function datiDelProgetto() {
   return {
     app: 'Phoenix NeoCollage', formato: FORMATO_PROGETTO, versione: VERSIONE_APP, salvato: new Date().toISOString(),
     ...nucleo,
-    foto: foto.map((f, i) => ({ nome: f.nome, misura: misure[i], w: f.w, h: f.h })),
+    foto: foto.map((f, i) => ({ nome: f.nome, misura: misure[i], w: f.w, h: f.h, data: f.data.toISOString() })),
     sguardi: foto.map((f) => sguardoDi(f) ?? null),
   };
 }
 
 // ---- Salvare
-async function nomeLibero(cartella) {
+async function nomeLibero(cartella, base = 'Phoenix') {
   for (let k = 1; k < 1000; k++) {
-    const nome = k === 1 ? 'Phoenix.phoenix' : `Phoenix ${k}.phoenix`;
+    const nome = k === 1 ? `${base}.phoenix` : `${base} ${k}.phoenix`;
     try { await cartella.getFileHandle(nome); } catch (e) { if (e.name === 'NotFoundError') return nome; throw e; }
   }
   throw new Error('troppi progetti');
@@ -76,10 +76,16 @@ async function permessoDiScrivere(cartella) {
   return (await cartella.requestPermission({ mode: 'readwrite' })) === 'granted';
 }
 
-function scaricaProgetto(testo) {
+async function scriviIn(file, contenuto) {
+  const scrittura = await file.createWritable();
+  await scrittura.write(contenuto);
+  await scrittura.close();
+}
+function scaricaProgetto(testo) { scarica(new Blob([testo], { type: 'application/json' }), progetto.nome || 'Phoenix.phoenix'); }
+function scarica(blocco, nome) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([testo], { type: 'application/json' }));
-  a.download = progetto.nome || 'Phoenix.phoenix';
+  a.href = URL.createObjectURL(blocco);
+  a.download = nome;
   document.body.append(a);
   a.click();
   a.remove();
@@ -93,9 +99,25 @@ async function salvaProgetto() {
   tasto.disabled = true;
   try {
     const firma = firmaProgetto();
+    let frase = '';
+    if (progetto.portatile) {
+      // un progetto portatile riaperto si aggiorna nel suo file, con le copie delle foto
+      const blocco = await bloccoPortatile();
+      if (progetto.file && await permessoDiScrivere(progetto.file).catch(() => false)) {
+        await scriviIn(progetto.file, blocco);
+        frase = `Ho aggiornato il progetto portatile «${progetto.nome}».`;
+      } else {
+        scarica(blocco, progetto.nome || 'Phoenix portatile.phoenix');
+        frase = `Ho scaricato il progetto portatile «${progetto.nome || 'Phoenix portatile.phoenix'}»: lo trovi tra i file scaricati.`;
+      }
+      progetto.firma = firma;
+      fiammaStato.textContent = frase;
+      annuncia(frase);
+      foglio.dataset.salvato = progetto.nome || 'scaricato';
+      return;
+    }
     const testo = JSON.stringify(await datiDelProgetto());
     const cartella = cielo.cartella;
-    let frase = '';
     if (cartella?.getFileHandle) {
       let permesso = false;
       try { permesso = await permessoDiScrivere(cartella); } catch { permesso = false; }
@@ -106,9 +128,7 @@ async function salvaProgetto() {
           progetto.file = await cartella.getFileHandle(nome, { create: true });
           progetto.nome = nome;
         }
-        const scrittura = await progetto.file.createWritable();
-        await scrittura.write(testo);
-        await scrittura.close();
+        await scriviIn(progetto.file, testo);
         frase = primo
           ? `Ho salvato il progetto in «${progetto.nome}», nella cartella «${cielo.nomeCartella}». Le foto non le ho toccate.`
           : `Ho aggiornato il progetto «${progetto.nome}».`;
@@ -151,12 +171,8 @@ window.addEventListener('beforeunload', (e) => {
 async function offriProgetti(voci) {
   const letti = [];
   for (const voce of voci) {
-    try {
-      const file = await voce.getFile();
-      const dati = JSON.parse(await file.text());
-      if (dati?.app !== 'Phoenix NeoCollage' || !Array.isArray(dati.foto) || !(dati.formato <= FORMATO_PROGETTO)) continue;
-      letti.push({ voce, nome: file.name, dati, salvato: new Date(dati.salvato || file.lastModified) });
-    } catch { /* un file che non si legge non si propone */ }
+    const p = await leggiFileProgetto(voce);
+    if (p) letti.push(p);
   }
   if (!letti.length || volta.hidden) return;
   letti.sort((a, b) => b.salvato - a.salvato);
@@ -173,7 +189,7 @@ async function offriProgetti(voci) {
     const detto = document.createElement('span');
     detto.className = 'progetto-detto';
     detto.textContent = `Salvato ${dataInParole(p.salvato)}, ${n === 1 ? 'una foto' : `${n} foto`}.`;
-    tasto.addEventListener('click', () => { schedaProgetti.close(); riapriProgetto(p); });
+    tasto.addEventListener('click', () => { schedaProgetti.close(); if (p.portatile) apriPortatile(p); else riapriProgetto(p); });
     li.append(tasto, detto);
     return li;
   }));
@@ -207,7 +223,12 @@ async function riapriProgetto(p) {
   // I nomi delle costellazioni
   for (const c of cielo.costellazioni) {
     const chiave = c.foto.map((f) => f.nome).sort().join('|');
-    const salvato = (d.nomi || []).find((x) => x.foto.join('|') === chiave);
+    // lo stesso gruppo di foto; in un portatile, il gruppo che le conteneva tutte
+    let salvato = (d.nomi || []).find((x) => x.foto.join('|') === chiave);
+    if (!salvato && p.portatile) {
+      const dentro = (d.nomi || []).filter((x) => c.foto.every((f) => x.foto.includes(f.nome)));
+      if (dentro.length === 1) salvato = dentro[0];
+    }
     if (salvato) c.nome = salvato.nome;
   }
   // Le braci, la protagonista, ciò che l'occhio ha visto
@@ -243,8 +264,9 @@ async function riapriProgetto(p) {
   } else if (d.collage) collage = { seme: d.collage.seme, tessere: [] };
   fiamma.collage = null;
   fiamma.ripresa = { collage, mancanti, nome: p.nome };
-  progetto.file = typeof p.voce.createWritable === 'function' ? p.voce : null;
+  progetto.file = typeof p.voce?.createWritable === 'function' ? p.voce : null;
   progetto.nome = p.nome;
+  progetto.portatile = !!p.portatile;
   progetto.firma = null;
   // Si rifà il cammino: il cielo, la cenere, la fiamma. L'occhio ricorda, quindi è veloce.
   disponiFirmamento();
@@ -273,3 +295,146 @@ function progettoRiaperto(ripresa, n, nomeProtagonista) {
   foglio.dataset.riaperto = ripresa.ricomposto ? 'ricomposto' : 'uguale';
   progetto.firma = ripresa.mancanti.length || ripresa.ricomposto ? null : firmaProgetto();
 }
+
+// ---- Leggere un file di progetto: normale (JSON) o portatile (con le copie delle foto dentro)
+async function leggiFileProgetto(voce) {
+  try {
+    const file = await voce.getFile();
+    const n = SEGNO_PORTATILE.length;
+    const testa = new Uint8Array(await file.slice(0, n + 4).arrayBuffer());
+    let dati, foto = null;
+    if (testa.length === n + 4 && [...SEGNO_PORTATILE].every((c, i) => testa[i] === c.charCodeAt(0))) {
+      const lungo = new DataView(testa.buffer).getUint32(n);
+      dati = JSON.parse(await file.slice(n + 4, n + 4 + lungo).text());
+      const base = n + 4 + lungo;
+      foto = (dati.portatile?.foto || []).map((x, i) => {
+        const f = dati.foto[i];
+        const data = Date.parse(f?.data);
+        return new File([file.slice(base + x.inizio, base + x.inizio + x.lunghezza, x.tipo)], f?.nome || `foto ${i + 1}`, { type: x.tipo, lastModified: Number.isFinite(data) ? data : file.lastModified });
+      });
+      if (foto.length !== dati.foto.length) return null;
+    } else dati = JSON.parse(await file.text());
+    if (dati?.app !== 'Phoenix NeoCollage' || !Array.isArray(dati.foto) || !(dati.formato <= FORMATO_PROGETTO)) return null;
+    return { voce, nome: file.name, dati, portatile: !!foto, foto, salvato: new Date(dati.salvato || file.lastModified) };
+  } catch { return null; }
+}
+
+// Un progetto portatile porta con sé le sue foto: si guardano quelle, senza cercare cartelle
+async function apriPortatile(p) {
+  progetto.inAttesa = p;
+  const nome = p.nome.replace(FILE_PROGETTO, '');
+  const pronto = await caricaCartella({ nome, file: p.foto.map((f) => ({ name: f.name, getFile: async () => f })), progetti: [], cartella: null });
+  if (!pronto) progetto.inAttesa = null;
+}
+
+// ---- Le copie delle foto per il portatile: la stessa immagine, senza luogo né fotocamera
+async function copiaPulita(foto) {
+  const file = await foto.voce.getFile();
+  const byte = new Uint8Array(await file.arrayBuffer());
+  if (byte[0] === 0xff && byte[1] === 0xd8) { const x = pulisciJpeg(byte); if (x) return { byte: x, tipo: 'image/jpeg' }; }
+  if (byte[0] === 0x89 && byte[1] === 0x50) { const x = pulisciPng(byte); if (x) return { byte: x, tipo: 'image/png' }; }
+  // gli altri formati diventano PNG: senza perdite, e senza dati nascosti
+  const immagine = await createImageBitmap(file);
+  const tela = new OffscreenCanvas(immagine.width, immagine.height);
+  tela.getContext('2d').drawImage(immagine, 0, 0);
+  immagine.close();
+  return { byte: new Uint8Array(await (await tela.convertToBlob({ type: 'image/png' })).arrayBuffer()), tipo: 'image/png' };
+}
+async function bloccoPortatile() {
+  const dati = await datiDelProgetto();
+  const foto = fotoDelProgetto();
+  const copie = [];
+  for (const f of foto) copie.push(await copiaPulita(f));
+  dati.foto.forEach((x, i) => { x.misura = copie[i].byte.length; });
+  return new Blob(impacchetta(dati, copie), { type: 'application/octet-stream' });
+}
+
+// ---- «Salva portatile»: prima l'app dice quanto pesa, poi si sceglie dove metterlo
+const confermaPortatile = document.getElementById('conferma-portatile');
+const pesoInParole = (byte) => (byte < 1e6 ? 'meno di un megabyte' : `circa ${Math.round(byte / 1e6)} megabyte`);
+async function proponiPortatile() {
+  if (!fiamma.collage) return;
+  const foto = fotoDelProgetto();
+  const misure = await Promise.all(foto.map(async (f) => { try { return (await f.voce.getFile()).size; } catch { return 0; } }));
+  const peso = misure.reduce((a, b) => a + b, 0);
+  const testo = `Il progetto portatile porta con sé le copie ${foto.length === 1 ? 'dell\'unica foto che hai scelto' : `delle ${foto.length} foto che hai scelto`}, senza luogo né dati della fotocamera. Peserà ${pesoInParole(peso)}.`;
+  document.getElementById('conferma-portatile-testo').textContent = testo;
+  document.getElementById('cmd-portatile-si').textContent = window.showSaveFilePicker ? 'Scegli dove salvarlo' : 'Scaricalo';
+  confermaPortatile.hidden = false;
+  annuncia(testo);
+  document.getElementById('cmd-portatile-si').focus();
+}
+function chiudiConferma() {
+  confermaPortatile.hidden = true;
+  document.getElementById('cmd-salva-portatile').focus();
+}
+async function salvaPortatile() {
+  confermaPortatile.hidden = true;
+  let nome = 'Phoenix portatile.phoenix';
+  try { if (cielo.cartella?.getFileHandle) nome = await nomeLibero(cielo.cartella, 'Phoenix portatile'); } catch { /* resta il nome semplice */ }
+  let file = null;
+  if (window.showSaveFilePicker) {
+    try {
+      file = await window.showSaveFilePicker({
+        suggestedName: nome, id: 'phoenix-portatile', ...(cielo.cartella ? { startIn: cielo.cartella } : {}),
+        types: [{ description: 'Progetto Phoenix', accept: { 'application/octet-stream': ['.phoenix'] } }],
+      });
+    } catch (e) {
+      if (e.name === 'AbortError') { document.getElementById('cmd-salva-portatile').focus(); return; }
+      file = null;
+    }
+  }
+  const frase0 = 'Preparo le copie delle foto…';
+  fiammaStato.textContent = frase0;
+  try {
+    const blocco = await bloccoPortatile();
+    let frase;
+    if (file) {
+      await scriviIn(file, blocco);
+      frase = `Ho salvato il progetto portatile «${file.name}». Puoi portarlo su un altro computer e riaprirlo con «Apri un progetto».`;
+    } else {
+      scarica(blocco, nome);
+      frase = `Ho scaricato il progetto portatile «${nome}»: lo trovi tra i file scaricati. Puoi portarlo su un altro computer e riaprirlo con «Apri un progetto».`;
+    }
+    fiammaStato.textContent = frase;
+    annuncia(frase);
+    foglio.dataset.portatile = file ? file.name : 'scaricato';
+  } catch {
+    const frase = 'Non sono riuscito a salvare il progetto portatile. Riprova tra poco.';
+    fiammaStato.textContent = frase;
+    annuncia(frase);
+  }
+  document.getElementById('cmd-salva-portatile').focus();
+}
+document.getElementById('cmd-salva-portatile').addEventListener('click', proponiPortatile);
+document.getElementById('cmd-portatile-si').addEventListener('click', salvaPortatile);
+document.getElementById('cmd-portatile-no').addEventListener('click', chiudiConferma);
+confermaPortatile.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); chiudiConferma(); } });
+
+// ---- «Apri un progetto», dalla prima schermata
+async function scegliFileProgetto() {
+  if (window.showOpenFilePicker) {
+    try {
+      const [voce] = await window.showOpenFilePicker({ id: 'phoenix-progetto', types: [{ description: 'Progetto Phoenix', accept: { 'application/octet-stream': ['.phoenix'] } }] });
+      return voce;
+    } catch { return null; }
+  }
+  return new Promise((ok) => {
+    const scelta = document.createElement('input');
+    scelta.type = 'file'; scelta.accept = '.phoenix';
+    scelta.addEventListener('change', () => { const f = scelta.files[0]; ok(f ? { name: f.name, getFile: async () => f } : null); });
+    scelta.addEventListener('cancel', () => ok(null));
+    scelta.click();
+  });
+}
+document.getElementById('cmd-apri-progetto').addEventListener('click', async () => {
+  const voce = await scegliFileProgetto();
+  if (!voce) return;
+  const p = await leggiFileProgetto(voce);
+  if (!p) { mostraSoglia('Questo file non è un progetto di Phoenix NeoCollage. Prova con un altro.'); return; }
+  if (p.portatile) { await apriPortatile(p); return; }
+  progetto.inAttesa = p;
+  mostraSoglia(`Ho letto il progetto «${p.nome.replace(FILE_PROGETTO, '')}». Ora apri la cartella delle sue foto.`);
+  document.getElementById('cmd-apri').focus();
+});
+

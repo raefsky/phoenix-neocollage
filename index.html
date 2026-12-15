@@ -395,6 +395,15 @@ button { font: inherit; color: inherit; }
 .progetti li { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; }
 .progetto-detto { color: var(--cenere); font-size: .95rem; }
 #scheda-progetti > .tasto { margin-top: .4rem; }
+
+/* Il progetto portatile (tappa 11b) */
+#cmd-apri-progetto { margin: .9rem 0 1.1rem; }
+.conferma {
+  flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem;
+  padding: .6rem .8rem; border: 1px solid rgba(255, 198, 90, .55); border-radius: 12px; background: #241b17;
+}
+.conferma[hidden] { display: none; }
+.conferma p { flex: 1 1 20rem; margin: 0; color: var(--pergamena); font-size: .95rem; }
 </style>
 </head>
 <body>
@@ -406,6 +415,7 @@ button { font: inherit; color: inherit; }
   <h1>Phoenix NeoCollage</h1>
   <p class="soglia-frase">Apri la cartella delle tue foto: diventeranno stelle.</p>
   <button type="button" class="tasto-grande" id="cmd-apri">Apri una cartella</button>
+  <button type="button" class="tasto" id="cmd-apri-progetto">Apri un progetto</button>
   <p class="soglia-nota" id="soglia-nota" aria-live="polite">Le foto restano sul tuo computer.</p>
 </main>
 
@@ -524,6 +534,11 @@ button { font: inherit; color: inherit; }
   <p class="nuvola" id="nuvola" hidden aria-hidden="true"></p>
   <div class="scelta fiamma-piede">
     <p class="fiamma-stato" id="fiamma-stato"></p>
+    <div class="conferma" id="conferma-portatile" role="group" aria-labelledby="conferma-portatile-testo" hidden>
+      <p id="conferma-portatile-testo"></p>
+      <button type="button" class="tasto-pieno" id="cmd-portatile-si">Scegli dove salvarlo</button>
+      <button type="button" class="tasto" id="cmd-portatile-no">Annulla</button>
+    </div>
     <fieldset class="stili">
       <legend class="solo-lettori">Stile</legend>
       <label><input type="radio" name="stile" value="morbido" checked><span>Morbido</span></label>
@@ -534,6 +549,7 @@ button { font: inherit; color: inherit; }
     <button type="button" class="tasto interruttore" id="cmd-accordo" aria-pressed="false">Accorda i colori</button>
     <button type="button" class="tasto interruttore" id="cmd-effetti" aria-pressed="true">Effetti</button>
     <button type="button" class="tasto" id="cmd-salva" aria-keyshortcuts="Control+S">Salva il progetto</button>
+    <button type="button" class="tasto" id="cmd-salva-portatile">Salva portatile</button>
     <button type="button" class="tasto" id="cmd-torna-cenere">Torna alla cenere</button>
     <button type="button" class="tasto-pieno" id="cmd-altra-fiamma">Un'altra fiamma</button>
   </div>
@@ -559,7 +575,7 @@ button { font: inherit; color: inherit; }
 
 <dialog class="scheda" id="scheda-info" aria-labelledby="titolo-info">
   <h2 id="titolo-info">Phoenix NeoCollage</h2>
-  <p class="scheda-versione">Versione 0.11.0</p>
+  <p class="scheda-versione">Versione 0.11.1</p>
   <h3>Le tue foto</h3>
   <p>Le foto restano sul tuo computer. L'app non le invia a nessuno: non c'è un server e non serve un account. Le foto originali non si toccano mai.</p>
   <h3>Licenza</h3>
@@ -1077,6 +1093,168 @@ async function guardaTutte(voci, suAvanzamento) {
   return { foto, scartati };
 }
 
+// ---- 55-pulizia.js
+// Le copie per il progetto portatile (tappa 11b): l'immagine resta identica, byte per byte,
+// ma senza il luogo e senza i dati della fotocamera. Restano la data di scatto e il verso.
+// Sono calcoli sui byte, senza pagina: si provano anche da soli, in Node.
+
+// JPEG: si tengono solo i blocchi che servono a disegnare la foto (JFIF, profilo colore, Adobe,
+// tabelle e dati), e un blocco EXIF nuovo, piccolo, con solo il verso e la data.
+// Tutto ciò che viene dopo la fine dell'immagine (altre immagini nascoste) si lascia fuori.
+function pulisciJpeg(sorgente) {
+  const b = new Uint8Array(sorgente), v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  if (b.length < 4 || v.getUint16(0) !== 0xffd8) return null;
+  const tenuti = [];
+  let verso = 0, data = '';
+  let p = 2;
+  for (;;) {
+    if (p + 4 > b.length || b[p] !== 0xff) return null;
+    const segno = b[p + 1];
+    if (segno === 0xff) { p += 1; continue; } // byte di riempimento
+    if (segno === 0xd8 || (segno >= 0xd0 && segno <= 0xd7) || segno === 0x01) { p += 2; continue; }
+    if (segno === 0xd9) return null;
+    const lunghezza = v.getUint16(p + 2);
+    const fine = p + 2 + lunghezza;
+    if (fine > b.length) return null;
+    if (segno === 0xda) {
+      // dalla prima scansione alla fine dell'immagine: i byte 0xFF nei dati sono sempre seguiti da 0x00
+      // o da un segno, quindi il primo FFD9 è la fine
+      let q = fine;
+      while (q + 1 < b.length && !(b[q] === 0xff && b[q + 1] === 0xd9)) q++;
+      if (q + 1 >= b.length) return null;
+      tenuti.push(b.subarray(p, q + 2));
+      break;
+    }
+    const blocco = b.subarray(p, fine);
+    const testa = (s) => [...s].every((c, i) => b[p + 4 + i] === c.charCodeAt(0));
+    if (segno === 0xe1 && testa('Exif\0\0')) {
+      const letti = versoEData(v, p + 10, fine);
+      verso = verso || letti.verso; data = data || letti.data;
+    } else if (segno === 0xe0 || segno === 0xee || (segno === 0xe2 && testa('ICC_PROFILE\0'))) tenuti.push(blocco);
+    else if (segno >= 0xe0 && segno <= 0xef) { /* altri blocchi APP: XMP, IPTC, dati del produttore: via */ }
+    else if (segno === 0xfe) { /* i commenti: via */ }
+    else tenuti.push(blocco);
+    p = fine;
+  }
+  const exif = exifMinimo(verso, data);
+  const dopoJfif = tenuti.length && tenuti[0][1] === 0xe0 ? 1 : 0;
+  const parti = [new Uint8Array([0xff, 0xd8]), ...tenuti.slice(0, dopoJfif), ...(exif ? [exif] : []), ...tenuti.slice(dopoJfif)];
+  const tot = parti.reduce((s, x) => s + x.length, 0);
+  const out = new Uint8Array(tot);
+  let o = 0;
+  for (const x of parti) { out.set(x, o); o += x.length; }
+  return out;
+}
+
+// Dal blocco EXIF: il verso (Orientation) e la data di scatto come testo «AAAA:MM:GG hh:mm:ss»
+function versoEData(v, inizio, fine) {
+  const r = { verso: 0, data: '' };
+  try {
+    const piccolo = v.getUint16(inizio) === 0x4949;
+    const u16 = (o) => v.getUint16(inizio + o, piccolo), u32 = (o) => v.getUint32(inizio + o, piccolo);
+    const voci = (ifd) => {
+      const m = new Map();
+      if (inizio + ifd + 2 > fine) return m;
+      const n = u16(ifd);
+      for (let i = 0; i < n; i++) {
+        const e = ifd + 2 + i * 12;
+        if (inizio + e + 12 > fine) break;
+        m.set(u16(e), { tipo: u16(e + 2), quanti: u32(e + 4), e });
+      }
+      return m;
+    };
+    const testo = (x) => {
+      if (!x || x.tipo !== 2 || x.quanti < 19) return '';
+      const o = u32(x.e + 8);
+      if (inizio + o + 19 > fine) return '';
+      let s = '';
+      for (let i = 0; i < 19; i++) s += String.fromCharCode(v.getUint8(inizio + o + i));
+      return /^\d{4}:\d{2}:\d{2} \d{2}:\d{2}:\d{2}$/.test(s) && !s.startsWith('0000') ? s : '';
+    };
+    const ifd0 = voci(u32(4));
+    const o = ifd0.get(0x0112);
+    if (o && o.tipo === 3) { const val = u16(o.e + 8); if (val >= 1 && val <= 8) r.verso = val; }
+    const exif = ifd0.has(0x8769) ? voci(u32(ifd0.get(0x8769).e + 8)) : new Map();
+    r.data = testo(exif.get(0x9003)) || testo(exif.get(0x9004)) || testo(ifd0.get(0x0132));
+  } catch { /* un EXIF rovinato non dà niente */ }
+  return r;
+}
+
+// Un blocco EXIF nuovo con solo il verso e la data di scatto
+function exifMinimo(verso, data) {
+  if (!verso && !data) return null;
+  const voci0 = (verso ? 1 : 0) + (data ? 1 : 0);
+  const lungo0 = 2 + voci0 * 12 + 4;
+  const lungoExif = data ? 2 + 12 + 4 + 20 : 0;
+  const tiff = new Uint8Array(8 + lungo0 + lungoExif);
+  const t = new DataView(tiff.buffer);
+  t.setUint16(0, 0x4d4d); t.setUint16(2, 42); t.setUint32(4, 8);
+  let e = 8;
+  t.setUint16(e, voci0); e += 2;
+  if (verso) { t.setUint16(e, 0x0112); t.setUint16(e + 2, 3); t.setUint32(e + 4, 1); t.setUint16(e + 8, verso); e += 12; }
+  const exif = 8 + lungo0;
+  if (data) { t.setUint16(e, 0x8769); t.setUint16(e + 2, 4); t.setUint32(e + 4, 1); t.setUint32(e + 8, exif); e += 12; }
+  t.setUint32(e, 0);
+  if (data) {
+    let q = exif;
+    t.setUint16(q, 1); q += 2;
+    t.setUint16(q, 0x9003); t.setUint16(q + 2, 2); t.setUint32(q + 4, 20); t.setUint32(q + 8, exif + 18); q += 12;
+    t.setUint32(q, 0); q += 4;
+    for (let i = 0; i < 19; i++) tiff[q + i] = data.charCodeAt(i);
+  }
+  const blocco = new Uint8Array(4 + 6 + tiff.length);
+  const d = new DataView(blocco.buffer);
+  d.setUint16(0, 0xffe1); d.setUint16(2, 2 + 6 + tiff.length);
+  blocco.set([0x45, 0x78, 0x69, 0x66, 0, 0], 4);
+  blocco.set(tiff, 10);
+  return blocco;
+}
+
+// PNG: via i blocchi di testo, l'EXIF e l'ora; tutto il resto uguale
+function pulisciPng(sorgente) {
+  const b = new Uint8Array(sorgente), v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const firma = [137, 80, 78, 71, 13, 10, 26, 10];
+  if (b.length < 8 || firma.some((x, i) => b[i] !== x)) return null;
+  const VIA = new Set(['eXIf', 'tEXt', 'zTXt', 'iTXt', 'tIME']);
+  const parti = [b.subarray(0, 8)];
+  let p = 8;
+  while (p + 12 <= b.length) {
+    const n = v.getUint32(p);
+    const tipo = String.fromCharCode(b[p + 4], b[p + 5], b[p + 6], b[p + 7]);
+    const fine = p + 12 + n;
+    if (fine > b.length) return null;
+    if (!VIA.has(tipo)) parti.push(b.subarray(p, fine));
+    p = fine;
+    if (tipo === 'IEND') break;
+  }
+  const out = new Uint8Array(parti.reduce((s, x) => s + x.length, 0));
+  let o = 0;
+  for (const x of parti) { out.set(x, o); o += x.length; }
+  return out;
+}
+
+// Il file portatile: un'intestazione, il progetto in JSON, poi le copie delle foto una dopo l'altra
+const SEGNO_PORTATILE = 'PHOENIXP1\n';
+function impacchetta(dati, copie) {
+  let inizio = 0;
+  const conPosti = { ...dati, portatile: { foto: copie.map((c) => { const x = { tipo: c.tipo, inizio, lunghezza: c.byte.length }; inizio += c.byte.length; return x; }) } };
+  const json = new TextEncoder().encode(JSON.stringify(conPosti));
+  const testa = new Uint8Array(SEGNO_PORTATILE.length + 4);
+  for (let i = 0; i < SEGNO_PORTATILE.length; i++) testa[i] = SEGNO_PORTATILE.charCodeAt(i);
+  new DataView(testa.buffer).setUint32(SEGNO_PORTATILE.length, json.length);
+  return [testa, json, ...copie.map((c) => c.byte)];
+}
+// Torna { dati, base } (dove cominciano le foto), oppure null se non è un file portatile
+function spacchetta(sorgente) {
+  const b = new Uint8Array(sorgente);
+  const n = SEGNO_PORTATILE.length;
+  if (b.length < n + 4 || [...SEGNO_PORTATILE].some((c, i) => b[i] !== c.charCodeAt(0))) return null;
+  const lungo = new DataView(b.buffer, b.byteOffset).getUint32(n);
+  if (n + 4 + lungo > b.length) return null;
+  const dati = JSON.parse(new TextDecoder().decode(b.subarray(n + 4, n + 4 + lungo)));
+  return { dati, base: n + 4 + lungo };
+}
+
 // ---- 60-costellazioni.js
 // Le costellazioni: le foto si raccolgono per giornata (decisione N5: il nome viene dalla data).
 // Una giornata con troppe foto si divide dove passa più tempo tra uno scatto e l'altro;
@@ -1223,9 +1401,15 @@ async function apriCartella() {
     return;
   }
   if (!scelta) return;
+  await caricaCartella(scelta);
+}
+
+// Guarda le foto di una cartella scelta (o di un progetto portatile) e mostra il cielo.
+// Torna true se il cielo c'è.
+async function caricaCartella(scelta) {
   if (!scelta.file.length) {
     mostraSoglia(`Nella cartella «${scelta.nome}» non ho trovato foto. Prova con un'altra.`);
-    return;
+    return false;
   }
   mostraSoglia(`Sto guardando le foto: 0 di ${scelta.file.length}.`);
   const tasto = document.getElementById('cmd-apri');
@@ -1236,7 +1420,7 @@ async function apriCartella() {
   tasto.disabled = false;
   if (!foto.length) {
     mostraSoglia(`Le foto della cartella «${scelta.nome}» non si aprono. Prova con un'altra.`);
-    return;
+    return false;
   }
   for (const f of cielo.foto) URL.revokeObjectURL(f.miniatura);
   cielo.foto = foto;
@@ -1246,8 +1430,11 @@ async function apriCartella() {
   cielo.scelte = new Set();
   nuovaCartellaPerIlProgetto();
   mostraCielo(scartati);
-  // Se nella cartella c'è un progetto, l'app chiede se riaprirlo (tappa 11)
-  if (scelta.progetti?.length) offriProgetti(scelta.progetti);
+  // Un progetto scelto prima della cartella si riapre subito (tappa 11b);
+  // altrimenti, se nella cartella c'è un progetto, l'app chiede se riaprirlo (tappa 11)
+  if (progetto.inAttesa) { const p = progetto.inAttesa; progetto.inAttesa = null; riapriProgetto(p); }
+  else if (scelta.progetti?.length) offriProgetti(scelta.progetti);
+  return true;
 }
 
 function mostraSoglia(nota) {
@@ -3854,13 +4041,13 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && volo.att
 // I salvataggi dopo il primo aggiornano lo stesso file. Dove il browser non sa scrivere nelle
 // cartelle, il file si scarica. Aprendo una cartella con un progetto, l'app chiede se riaprirlo.
 const FORMATO_PROGETTO = 1;
-const VERSIONE_APP = '0.11.0';
-const progetto = { file: null, nome: '', firma: null, salvando: false };
+const VERSIONE_APP = '0.11.1';
+const progetto = { file: null, nome: '', firma: null, salvando: false, portatile: false, inAttesa: null };
 const schedaProgetti = document.getElementById('scheda-progetti');
 const elencoProgetti = document.getElementById('elenco-progetti');
 
 function nuovaCartellaPerIlProgetto() {
-  progetto.file = null; progetto.nome = ''; progetto.firma = null;
+  progetto.file = null; progetto.nome = ''; progetto.firma = null; progetto.portatile = false;
 }
 
 // ---- Ciò che il progetto ricorda
@@ -3904,15 +4091,15 @@ async function datiDelProgetto() {
   return {
     app: 'Phoenix NeoCollage', formato: FORMATO_PROGETTO, versione: VERSIONE_APP, salvato: new Date().toISOString(),
     ...nucleo,
-    foto: foto.map((f, i) => ({ nome: f.nome, misura: misure[i], w: f.w, h: f.h })),
+    foto: foto.map((f, i) => ({ nome: f.nome, misura: misure[i], w: f.w, h: f.h, data: f.data.toISOString() })),
     sguardi: foto.map((f) => sguardoDi(f) ?? null),
   };
 }
 
 // ---- Salvare
-async function nomeLibero(cartella) {
+async function nomeLibero(cartella, base = 'Phoenix') {
   for (let k = 1; k < 1000; k++) {
-    const nome = k === 1 ? 'Phoenix.phoenix' : `Phoenix ${k}.phoenix`;
+    const nome = k === 1 ? `${base}.phoenix` : `${base} ${k}.phoenix`;
     try { await cartella.getFileHandle(nome); } catch (e) { if (e.name === 'NotFoundError') return nome; throw e; }
   }
   throw new Error('troppi progetti');
@@ -3924,10 +4111,16 @@ async function permessoDiScrivere(cartella) {
   return (await cartella.requestPermission({ mode: 'readwrite' })) === 'granted';
 }
 
-function scaricaProgetto(testo) {
+async function scriviIn(file, contenuto) {
+  const scrittura = await file.createWritable();
+  await scrittura.write(contenuto);
+  await scrittura.close();
+}
+function scaricaProgetto(testo) { scarica(new Blob([testo], { type: 'application/json' }), progetto.nome || 'Phoenix.phoenix'); }
+function scarica(blocco, nome) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([testo], { type: 'application/json' }));
-  a.download = progetto.nome || 'Phoenix.phoenix';
+  a.href = URL.createObjectURL(blocco);
+  a.download = nome;
   document.body.append(a);
   a.click();
   a.remove();
@@ -3941,9 +4134,25 @@ async function salvaProgetto() {
   tasto.disabled = true;
   try {
     const firma = firmaProgetto();
+    let frase = '';
+    if (progetto.portatile) {
+      // un progetto portatile riaperto si aggiorna nel suo file, con le copie delle foto
+      const blocco = await bloccoPortatile();
+      if (progetto.file && await permessoDiScrivere(progetto.file).catch(() => false)) {
+        await scriviIn(progetto.file, blocco);
+        frase = `Ho aggiornato il progetto portatile «${progetto.nome}».`;
+      } else {
+        scarica(blocco, progetto.nome || 'Phoenix portatile.phoenix');
+        frase = `Ho scaricato il progetto portatile «${progetto.nome || 'Phoenix portatile.phoenix'}»: lo trovi tra i file scaricati.`;
+      }
+      progetto.firma = firma;
+      fiammaStato.textContent = frase;
+      annuncia(frase);
+      foglio.dataset.salvato = progetto.nome || 'scaricato';
+      return;
+    }
     const testo = JSON.stringify(await datiDelProgetto());
     const cartella = cielo.cartella;
-    let frase = '';
     if (cartella?.getFileHandle) {
       let permesso = false;
       try { permesso = await permessoDiScrivere(cartella); } catch { permesso = false; }
@@ -3954,9 +4163,7 @@ async function salvaProgetto() {
           progetto.file = await cartella.getFileHandle(nome, { create: true });
           progetto.nome = nome;
         }
-        const scrittura = await progetto.file.createWritable();
-        await scrittura.write(testo);
-        await scrittura.close();
+        await scriviIn(progetto.file, testo);
         frase = primo
           ? `Ho salvato il progetto in «${progetto.nome}», nella cartella «${cielo.nomeCartella}». Le foto non le ho toccate.`
           : `Ho aggiornato il progetto «${progetto.nome}».`;
@@ -3999,12 +4206,8 @@ window.addEventListener('beforeunload', (e) => {
 async function offriProgetti(voci) {
   const letti = [];
   for (const voce of voci) {
-    try {
-      const file = await voce.getFile();
-      const dati = JSON.parse(await file.text());
-      if (dati?.app !== 'Phoenix NeoCollage' || !Array.isArray(dati.foto) || !(dati.formato <= FORMATO_PROGETTO)) continue;
-      letti.push({ voce, nome: file.name, dati, salvato: new Date(dati.salvato || file.lastModified) });
-    } catch { /* un file che non si legge non si propone */ }
+    const p = await leggiFileProgetto(voce);
+    if (p) letti.push(p);
   }
   if (!letti.length || volta.hidden) return;
   letti.sort((a, b) => b.salvato - a.salvato);
@@ -4021,7 +4224,7 @@ async function offriProgetti(voci) {
     const detto = document.createElement('span');
     detto.className = 'progetto-detto';
     detto.textContent = `Salvato ${dataInParole(p.salvato)}, ${n === 1 ? 'una foto' : `${n} foto`}.`;
-    tasto.addEventListener('click', () => { schedaProgetti.close(); riapriProgetto(p); });
+    tasto.addEventListener('click', () => { schedaProgetti.close(); if (p.portatile) apriPortatile(p); else riapriProgetto(p); });
     li.append(tasto, detto);
     return li;
   }));
@@ -4055,7 +4258,12 @@ async function riapriProgetto(p) {
   // I nomi delle costellazioni
   for (const c of cielo.costellazioni) {
     const chiave = c.foto.map((f) => f.nome).sort().join('|');
-    const salvato = (d.nomi || []).find((x) => x.foto.join('|') === chiave);
+    // lo stesso gruppo di foto; in un portatile, il gruppo che le conteneva tutte
+    let salvato = (d.nomi || []).find((x) => x.foto.join('|') === chiave);
+    if (!salvato && p.portatile) {
+      const dentro = (d.nomi || []).filter((x) => c.foto.every((f) => x.foto.includes(f.nome)));
+      if (dentro.length === 1) salvato = dentro[0];
+    }
     if (salvato) c.nome = salvato.nome;
   }
   // Le braci, la protagonista, ciò che l'occhio ha visto
@@ -4091,8 +4299,9 @@ async function riapriProgetto(p) {
   } else if (d.collage) collage = { seme: d.collage.seme, tessere: [] };
   fiamma.collage = null;
   fiamma.ripresa = { collage, mancanti, nome: p.nome };
-  progetto.file = typeof p.voce.createWritable === 'function' ? p.voce : null;
+  progetto.file = typeof p.voce?.createWritable === 'function' ? p.voce : null;
   progetto.nome = p.nome;
+  progetto.portatile = !!p.portatile;
   progetto.firma = null;
   // Si rifà il cammino: il cielo, la cenere, la fiamma. L'occhio ricorda, quindi è veloce.
   disponiFirmamento();
@@ -4121,6 +4330,149 @@ function progettoRiaperto(ripresa, n, nomeProtagonista) {
   foglio.dataset.riaperto = ripresa.ricomposto ? 'ricomposto' : 'uguale';
   progetto.firma = ripresa.mancanti.length || ripresa.ricomposto ? null : firmaProgetto();
 }
+
+// ---- Leggere un file di progetto: normale (JSON) o portatile (con le copie delle foto dentro)
+async function leggiFileProgetto(voce) {
+  try {
+    const file = await voce.getFile();
+    const n = SEGNO_PORTATILE.length;
+    const testa = new Uint8Array(await file.slice(0, n + 4).arrayBuffer());
+    let dati, foto = null;
+    if (testa.length === n + 4 && [...SEGNO_PORTATILE].every((c, i) => testa[i] === c.charCodeAt(0))) {
+      const lungo = new DataView(testa.buffer).getUint32(n);
+      dati = JSON.parse(await file.slice(n + 4, n + 4 + lungo).text());
+      const base = n + 4 + lungo;
+      foto = (dati.portatile?.foto || []).map((x, i) => {
+        const f = dati.foto[i];
+        const data = Date.parse(f?.data);
+        return new File([file.slice(base + x.inizio, base + x.inizio + x.lunghezza, x.tipo)], f?.nome || `foto ${i + 1}`, { type: x.tipo, lastModified: Number.isFinite(data) ? data : file.lastModified });
+      });
+      if (foto.length !== dati.foto.length) return null;
+    } else dati = JSON.parse(await file.text());
+    if (dati?.app !== 'Phoenix NeoCollage' || !Array.isArray(dati.foto) || !(dati.formato <= FORMATO_PROGETTO)) return null;
+    return { voce, nome: file.name, dati, portatile: !!foto, foto, salvato: new Date(dati.salvato || file.lastModified) };
+  } catch { return null; }
+}
+
+// Un progetto portatile porta con sé le sue foto: si guardano quelle, senza cercare cartelle
+async function apriPortatile(p) {
+  progetto.inAttesa = p;
+  const nome = p.nome.replace(FILE_PROGETTO, '');
+  const pronto = await caricaCartella({ nome, file: p.foto.map((f) => ({ name: f.name, getFile: async () => f })), progetti: [], cartella: null });
+  if (!pronto) progetto.inAttesa = null;
+}
+
+// ---- Le copie delle foto per il portatile: la stessa immagine, senza luogo né fotocamera
+async function copiaPulita(foto) {
+  const file = await foto.voce.getFile();
+  const byte = new Uint8Array(await file.arrayBuffer());
+  if (byte[0] === 0xff && byte[1] === 0xd8) { const x = pulisciJpeg(byte); if (x) return { byte: x, tipo: 'image/jpeg' }; }
+  if (byte[0] === 0x89 && byte[1] === 0x50) { const x = pulisciPng(byte); if (x) return { byte: x, tipo: 'image/png' }; }
+  // gli altri formati diventano PNG: senza perdite, e senza dati nascosti
+  const immagine = await createImageBitmap(file);
+  const tela = new OffscreenCanvas(immagine.width, immagine.height);
+  tela.getContext('2d').drawImage(immagine, 0, 0);
+  immagine.close();
+  return { byte: new Uint8Array(await (await tela.convertToBlob({ type: 'image/png' })).arrayBuffer()), tipo: 'image/png' };
+}
+async function bloccoPortatile() {
+  const dati = await datiDelProgetto();
+  const foto = fotoDelProgetto();
+  const copie = [];
+  for (const f of foto) copie.push(await copiaPulita(f));
+  dati.foto.forEach((x, i) => { x.misura = copie[i].byte.length; });
+  return new Blob(impacchetta(dati, copie), { type: 'application/octet-stream' });
+}
+
+// ---- «Salva portatile»: prima l'app dice quanto pesa, poi si sceglie dove metterlo
+const confermaPortatile = document.getElementById('conferma-portatile');
+const pesoInParole = (byte) => (byte < 1e6 ? 'meno di un megabyte' : `circa ${Math.round(byte / 1e6)} megabyte`);
+async function proponiPortatile() {
+  if (!fiamma.collage) return;
+  const foto = fotoDelProgetto();
+  const misure = await Promise.all(foto.map(async (f) => { try { return (await f.voce.getFile()).size; } catch { return 0; } }));
+  const peso = misure.reduce((a, b) => a + b, 0);
+  const testo = `Il progetto portatile porta con sé le copie ${foto.length === 1 ? 'dell\'unica foto che hai scelto' : `delle ${foto.length} foto che hai scelto`}, senza luogo né dati della fotocamera. Peserà ${pesoInParole(peso)}.`;
+  document.getElementById('conferma-portatile-testo').textContent = testo;
+  document.getElementById('cmd-portatile-si').textContent = window.showSaveFilePicker ? 'Scegli dove salvarlo' : 'Scaricalo';
+  confermaPortatile.hidden = false;
+  annuncia(testo);
+  document.getElementById('cmd-portatile-si').focus();
+}
+function chiudiConferma() {
+  confermaPortatile.hidden = true;
+  document.getElementById('cmd-salva-portatile').focus();
+}
+async function salvaPortatile() {
+  confermaPortatile.hidden = true;
+  let nome = 'Phoenix portatile.phoenix';
+  try { if (cielo.cartella?.getFileHandle) nome = await nomeLibero(cielo.cartella, 'Phoenix portatile'); } catch { /* resta il nome semplice */ }
+  let file = null;
+  if (window.showSaveFilePicker) {
+    try {
+      file = await window.showSaveFilePicker({
+        suggestedName: nome, id: 'phoenix-portatile', ...(cielo.cartella ? { startIn: cielo.cartella } : {}),
+        types: [{ description: 'Progetto Phoenix', accept: { 'application/octet-stream': ['.phoenix'] } }],
+      });
+    } catch (e) {
+      if (e.name === 'AbortError') { document.getElementById('cmd-salva-portatile').focus(); return; }
+      file = null;
+    }
+  }
+  const frase0 = 'Preparo le copie delle foto…';
+  fiammaStato.textContent = frase0;
+  try {
+    const blocco = await bloccoPortatile();
+    let frase;
+    if (file) {
+      await scriviIn(file, blocco);
+      frase = `Ho salvato il progetto portatile «${file.name}». Puoi portarlo su un altro computer e riaprirlo con «Apri un progetto».`;
+    } else {
+      scarica(blocco, nome);
+      frase = `Ho scaricato il progetto portatile «${nome}»: lo trovi tra i file scaricati. Puoi portarlo su un altro computer e riaprirlo con «Apri un progetto».`;
+    }
+    fiammaStato.textContent = frase;
+    annuncia(frase);
+    foglio.dataset.portatile = file ? file.name : 'scaricato';
+  } catch {
+    const frase = 'Non sono riuscito a salvare il progetto portatile. Riprova tra poco.';
+    fiammaStato.textContent = frase;
+    annuncia(frase);
+  }
+  document.getElementById('cmd-salva-portatile').focus();
+}
+document.getElementById('cmd-salva-portatile').addEventListener('click', proponiPortatile);
+document.getElementById('cmd-portatile-si').addEventListener('click', salvaPortatile);
+document.getElementById('cmd-portatile-no').addEventListener('click', chiudiConferma);
+confermaPortatile.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); chiudiConferma(); } });
+
+// ---- «Apri un progetto», dalla prima schermata
+async function scegliFileProgetto() {
+  if (window.showOpenFilePicker) {
+    try {
+      const [voce] = await window.showOpenFilePicker({ id: 'phoenix-progetto', types: [{ description: 'Progetto Phoenix', accept: { 'application/octet-stream': ['.phoenix'] } }] });
+      return voce;
+    } catch { return null; }
+  }
+  return new Promise((ok) => {
+    const scelta = document.createElement('input');
+    scelta.type = 'file'; scelta.accept = '.phoenix';
+    scelta.addEventListener('change', () => { const f = scelta.files[0]; ok(f ? { name: f.name, getFile: async () => f } : null); });
+    scelta.addEventListener('cancel', () => ok(null));
+    scelta.click();
+  });
+}
+document.getElementById('cmd-apri-progetto').addEventListener('click', async () => {
+  const voce = await scegliFileProgetto();
+  if (!voce) return;
+  const p = await leggiFileProgetto(voce);
+  if (!p) { mostraSoglia('Questo file non è un progetto di Phoenix NeoCollage. Prova con un altro.'); return; }
+  if (p.portatile) { await apriPortatile(p); return; }
+  progetto.inAttesa = p;
+  mostraSoglia(`Ho letto il progetto «${p.nome.replace(FILE_PROGETTO, '')}». Ora apri la cartella delle sue foto.`);
+  document.getElementById('cmd-apri').focus();
+});
+
 
 })();
 </script>

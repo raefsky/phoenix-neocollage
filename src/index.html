@@ -24,6 +24,7 @@
   <h1>Phoenix NeoCollage</h1>
   <p class="soglia-frase">Apri la cartella delle tue foto: diventeranno stelle.</p>
   <button type="button" class="tasto-grande" id="cmd-apri">Apri una cartella</button>
+  <button type="button" class="tasto" id="cmd-apri-progetto">Apri un progetto</button>
   <p class="soglia-nota" id="soglia-nota" aria-live="polite">Le foto restano sul tuo computer.</p>
 </main>
 
@@ -142,6 +143,11 @@
   <p class="nuvola" id="nuvola" hidden aria-hidden="true"></p>
   <div class="scelta fiamma-piede">
     <p class="fiamma-stato" id="fiamma-stato"></p>
+    <div class="conferma" id="conferma-portatile" role="group" aria-labelledby="conferma-portatile-testo" hidden>
+      <p id="conferma-portatile-testo"></p>
+      <button type="button" class="tasto-pieno" id="cmd-portatile-si">Scegli dove salvarlo</button>
+      <button type="button" class="tasto" id="cmd-portatile-no">Annulla</button>
+    </div>
     <fieldset class="stili">
       <legend class="solo-lettori">Stile</legend>
       <label><input type="radio" name="stile" value="morbido" checked><span>Morbido</span></label>
@@ -152,6 +158,7 @@
     <button type="button" class="tasto interruttore" id="cmd-accordo" aria-pressed="false">Accorda i colori</button>
     <button type="button" class="tasto interruttore" id="cmd-effetti" aria-pressed="true">Effetti</button>
     <button type="button" class="tasto" id="cmd-salva" aria-keyshortcuts="Control+S">Salva il progetto</button>
+    <button type="button" class="tasto" id="cmd-salva-portatile">Salva portatile</button>
     <button type="button" class="tasto" id="cmd-torna-cenere">Torna alla cenere</button>
     <button type="button" class="tasto-pieno" id="cmd-altra-fiamma">Un'altra fiamma</button>
   </div>

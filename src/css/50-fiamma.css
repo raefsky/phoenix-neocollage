@@ -79,3 +79,12 @@
 .progetti li { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; }
 .progetto-detto { color: var(--cenere); font-size: .95rem; }
 #scheda-progetti > .tasto { margin-top: .4rem; }
+
+/* Il progetto portatile (tappa 11b) */
+#cmd-apri-progetto { margin: .9rem 0 1.1rem; }
+.conferma {
+  flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem;
+  padding: .6rem .8rem; border: 1px solid rgba(255, 198, 90, .55); border-radius: 12px; background: #241b17;
+}
+.conferma[hidden] { display: none; }
+.conferma p { flex: 1 1 20rem; margin: 0; color: var(--pergamena); font-size: .95rem; }

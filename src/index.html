@@ -59,7 +59,29 @@
       <p class="misura-avviso" id="misura-avviso" aria-live="polite"></p>
       <p class="occhio-stato" id="occhio-stato"></p>
     </div>
-    <button type="button" class="tasto" id="cmd-torna-cielo">Torna al cielo</button>
+    <div class="cenere-tasti">
+      <button type="button" class="tasto" id="cmd-torna-cielo">Torna al cielo</button>
+      <button type="button" class="tasto-pieno" id="cmd-fiamma">Accendi la fiamma</button>
+    </div>
+  </div>
+</section>
+
+<section class="fiamma" id="fiamma" hidden aria-labelledby="titolo-fiamma">
+  <header class="testata">
+    <h1 class="testata-titolo" id="titolo-fiamma" tabindex="-1">La fiamma</h1>
+    <p class="testata-conto" id="fiamma-guida">Passa sopra a una foto per sapere perché sta lì.</p>
+  </header>
+  <div class="banco" id="banco">
+    <div class="foglio" id="foglio">
+      <canvas class="foglio-tela" id="foglio-tela" aria-hidden="true"></canvas>
+      <ul class="tessere" id="tessere" aria-label="Il collage"></ul>
+    </div>
+  </div>
+  <p class="nuvola" id="nuvola" hidden aria-hidden="true"></p>
+  <div class="scelta fiamma-piede">
+    <p class="fiamma-stato" id="fiamma-stato"></p>
+    <button type="button" class="tasto" id="cmd-torna-cenere">Torna alla cenere</button>
+    <button type="button" class="tasto-pieno" id="cmd-altra-fiamma">Un'altra fiamma</button>
   </div>
 </section>
 

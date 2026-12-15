@@ -313,6 +313,31 @@ button { font: inherit; color: inherit; }
   .brace .parte { transition: none; }
   .misura-segno { transition: none; }
 }
+
+/* I tasti in fondo alla cenere */
+.cenere-tasti { display: flex; flex-wrap: wrap; gap: .5rem .8rem; align-items: center; }
+
+/* La fiamma: il foglio del collage, al centro, su un fondo scuro e caldo */
+.fiamma {
+  position: fixed; inset: 0; display: flex; flex-direction: column;
+  background: radial-gradient(ellipse at 50% 60%, #2a1a14 0%, #150f0d 60%, #0a0807 100%);
+}
+.banco { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; padding: 16px; }
+.foglio { position: relative; box-shadow: 0 0 0 1px rgba(255, 198, 90, .25), 0 10px 50px rgba(0, 0, 0, .7), 0 0 90px rgba(255, 110, 30, .12); }
+.foglio-tela { display: block; width: 100%; height: 100%; }
+.tessere { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
+.tessera { position: absolute; }
+.tessera:hover { box-shadow: inset 0 0 0 2px rgba(255, 214, 130, .9); }
+.tessera:focus-visible { outline: 3px solid var(--oro); outline-offset: -3px; }
+.fiamma > .nuvola {
+  position: fixed; z-index: 5; margin: 0; max-width: 22rem; padding: .55rem .8rem;
+  background: rgba(26, 20, 18, .96); color: var(--pergamena); border: 1px solid rgba(255, 198, 90, .55);
+  border-radius: 10px; font-size: .95rem; line-height: 1.4; pointer-events: none;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .55);
+}
+.nuvola strong { font-weight: 500; color: var(--oro); }
+.fiamma-piede { justify-content: flex-end; }
+.fiamma-stato { flex: 1 1 22rem; margin: 0; color: var(--cenere); font-size: .95rem; }
 </style>
 </head>
 <body>
@@ -359,7 +384,29 @@ button { font: inherit; color: inherit; }
       <p class="misura-avviso" id="misura-avviso" aria-live="polite"></p>
       <p class="occhio-stato" id="occhio-stato"></p>
     </div>
-    <button type="button" class="tasto" id="cmd-torna-cielo">Torna al cielo</button>
+    <div class="cenere-tasti">
+      <button type="button" class="tasto" id="cmd-torna-cielo">Torna al cielo</button>
+      <button type="button" class="tasto-pieno" id="cmd-fiamma">Accendi la fiamma</button>
+    </div>
+  </div>
+</section>
+
+<section class="fiamma" id="fiamma" hidden aria-labelledby="titolo-fiamma">
+  <header class="testata">
+    <h1 class="testata-titolo" id="titolo-fiamma" tabindex="-1">La fiamma</h1>
+    <p class="testata-conto" id="fiamma-guida">Passa sopra a una foto per sapere perché sta lì.</p>
+  </header>
+  <div class="banco" id="banco">
+    <div class="foglio" id="foglio">
+      <canvas class="foglio-tela" id="foglio-tela" aria-hidden="true"></canvas>
+      <ul class="tessere" id="tessere" aria-label="Il collage"></ul>
+    </div>
+  </div>
+  <p class="nuvola" id="nuvola" hidden aria-hidden="true"></p>
+  <div class="scelta fiamma-piede">
+    <p class="fiamma-stato" id="fiamma-stato"></p>
+    <button type="button" class="tasto" id="cmd-torna-cenere">Torna alla cenere</button>
+    <button type="button" class="tasto-pieno" id="cmd-altra-fiamma">Un'altra fiamma</button>
   </div>
 </section>
 
@@ -376,7 +423,7 @@ button { font: inherit; color: inherit; }
 
 <dialog class="scheda" id="scheda-info" aria-labelledby="titolo-info">
   <h2 id="titolo-info">Phoenix NeoCollage</h2>
-  <p class="scheda-versione">Versione 0.5.0</p>
+  <p class="scheda-versione">Versione 0.6.0</p>
   <h3>Le tue foto</h3>
   <p>Le foto restano sul tuo computer. L'app non le invia a nessuno: non c'è un server e non serve un account. Le foto originali non si toccano mai.</p>
   <h3>Licenza</h3>
@@ -1423,7 +1470,10 @@ function faiCadere() {
   if (cenere.cartella !== cielo.nomeCartella + cielo.foto.length) {
     cenere.spente = new Set(); cenere.toccate = new Set(); cenere.giudicate = new Set(); cenere.protagonista = null;
     cenere.cartella = cielo.nomeCartella + cielo.foto.length;
+    for (const { bitmap } of fiamma.immagini.values()) bitmap.close?.();
+    fiamma.immagini.clear();
   }
+  fiamma.inAttesa = false;
   const scelte = cielo.foto.filter((f) => cielo.scelte.has(f.id)).sort((a, b) => a.data - b.data);
   // Da dove cadono: la posizione di ogni stella sullo schermo
   const partenze = new Map();
@@ -1459,6 +1509,7 @@ function faiCadere() {
 }
 
 function tornaAlCielo() {
+  fiamma.inAttesa = false;
   fermaCaduta();
   fermaOcchio();
   nascondiSguardo();
@@ -1774,6 +1825,7 @@ function avviaOcchio() {
       + (occhio.conModelli ? '' : ' Senza i modelli, che si scaricano la prima volta, l\'occhio vede solo nitidezza e luce.');
   };
   cenere.riassunto = '';
+  cenere.occhioAssente = false;
   occhioStato.textContent = 'L\'occhio si prepara a guardare le braci…';
   guardaFotoConOcchio(elenco, (foto, r) => {
     const b = cenere.braci.find((k) => k.foto === foto);
@@ -1793,8 +1845,13 @@ function avviaOcchio() {
       cenere.riassunto = riassunto;
       aggiorna();
       annuncia(`L'occhio ha guardato tutte le braci. ${riassunto}`);
+      if (fiamma.inAttesa && !sezioneCenere.hidden) accendiFiamma();
     }
   }).then((partito) => {
+    if (partito === false) {
+      cenere.occhioAssente = true;
+      if (fiamma.inAttesa && !sezioneCenere.hidden) accendiFiamma();
+    }
     if (partito === false && !sezioneCenere.hidden && occhio.giro !== null) occhioStato.textContent = 'Questo browser non permette all\'occhio di guardare le foto.';
     else if (!sezioneCenere.hidden) {
       aggiorna();
@@ -1990,6 +2047,455 @@ function concludiOcchio() {
   if (p) parti.push(`La protagonista è «${nomeSenzaEstensione(p.foto)}».`);
   return parti.join(' ');
 }
+
+// ---- 90-disposizione.js
+// La disposizione (tappa 6): le foto riempiono tutto il foglio, senza righe e colonne.
+// Il foglio si taglia in due, poi ogni parte ancora in due, e così via, finché ogni foto ha il suo posto.
+// Ogni foto tiene le sue proporzioni: se il posto ha un'altra forma, la foto si ritaglia,
+// ma la parte importante (i volti, il soggetto) resta intera.
+// Fra tanti modi di tagliare, l'app cerca quello che segue meglio le regole del racconto:
+// la protagonista su un punto forte, gli sguardi verso l'interno, le foto dello stesso giorno vicine,
+// i colori simili accanto, le foto calme fra quelle ricche, il peso ben distribuito.
+// Ogni collage nasce da un seme: con lo stesso seme torna uguale.
+
+// Quanta parte del foglio va alla protagonista, secondo quante foto ci sono
+function quotaProtagonista(n) {
+  if (n <= 1) return 1;
+  if (n === 2) return 0.6;
+  if (n === 3) return 0.45;
+  if (n <= 6) return 0.36;
+  return 0.3;
+}
+const PESO_RUOLO = { protagonista: 3, comprimaria: 2, coro: 1 };
+
+// Un generatore di numeri a caso che dipende solo dal seme
+function generatore(seme) {
+  let s = seme >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// elementi: [{ id, w, h, ruolo, parte, sguardo, giorno, colore, ricchezza }]
+//   parte: la parte importante {x, y, w, h} in frazioni della foto, o null;
+//   parteForte: se la parte importante sono persone o animali, che non si tagliano mai
+//   sguardo: verso dove guarda il volto più grande (+1 destra, -1 sinistra, 0 di fronte), e dove sta
+//   ricchezza: da 0 (foto calma: cielo, mare, prato) a 1 (foto piena di cose)
+// Torna le tessere: dove sta ogni foto sul foglio (in frazioni del foglio) e quale parte della foto si vede.
+function componiCollage(elementi, { proporzione = 1.5, seme = 1, giri = 14000 } = {}) {
+  const n = elementi.length;
+  if (!n) return { tessere: [], costo: 0 };
+  const caso = generatore(seme);
+  const A = proporzione; // il foglio è largo A e alto 1
+  // Le superfici: la protagonista la sua quota, le comprimarie il doppio del coro
+  const quota = quotaProtagonista(n);
+  const pesi = elementi.map((e) => (e.ruolo === 'comprimaria' ? 2 : 1));
+  const iP = Math.max(0, elementi.findIndex((e) => e.ruolo === 'protagonista'));
+  const resto = pesi.reduce((s, p, i) => (i === iP ? s : s + p), 0) || 1;
+  const area = elementi.map((e, i) => A * (i === iP ? quota : (1 - quota) * pesi[i] / resto));
+
+  // ---- L'albero dei tagli: una foglia è una foto; un nodo taglia in verticale ('v') o in orizzontale ('o')
+  const nuovoAlbero = (indici) => {
+    if (indici.length === 1) return { foto: indici[0] };
+    const k = 1 + Math.floor(caso() * (indici.length - 1));
+    return { taglio: caso() < 0.5 ? 'v' : 'o', a: nuovoAlbero(indici.slice(0, k)), b: nuovoAlbero(indici.slice(k)) };
+  };
+  const mescolati = elementi.map((_, i) => i);
+  for (let i = n - 1; i > 0; i--) { const j = Math.floor(caso() * (i + 1)); [mescolati[i], mescolati[j]] = [mescolati[j], mescolati[i]]; }
+  let albero = nuovoAlbero(mescolati);
+
+  const superficie = (nodo) => (nodo.foto !== undefined ? area[nodo.foto] : (nodo.s = superficie(nodo.a) + superficie(nodo.b)));
+  const caselle = new Array(n);
+  const disponi = (nodo, x, y, w, h) => {
+    if (nodo.foto !== undefined) { caselle[nodo.foto] = { x, y, w, h }; return; }
+    const sa = nodo.a.foto !== undefined ? area[nodo.a.foto] : nodo.a.s;
+    const f = sa / nodo.s;
+    if (nodo.taglio === 'v') { disponi(nodo.a, x, y, w * f, h); disponi(nodo.b, x + w * f, y, w * (1 - f), h); }
+    else { disponi(nodo.a, x, y, w, h * f); disponi(nodo.b, x, y + h * f, w, h * (1 - f)); }
+  };
+  const nodi = (nodo, elenco = []) => { elenco.push(nodo); if (nodo.foto === undefined) { nodi(nodo.a, elenco); nodi(nodo.b, elenco); } return elenco; };
+
+  // ---- Il ritaglio: quale parte della foto entra nella casella, con la parte importante dentro
+  const ritaglio = (e, c) => {
+    const ac = c.w / c.h, af = e.w / e.h;
+    let uw = 1, vh = 1;
+    if (ac < af) uw = ac / af; else vh = af / ac;
+    const p = e.parte || { x: 0.5 - uw / 2, y: 0.5 - vh / 2, w: uw, h: vh };
+    const centra = (lato, inizio, misura) => Math.max(0, Math.min(1 - lato, inizio + misura / 2 - lato / 2));
+    // se la parte importante sta tutta dentro, la si tiene con un po' di respiro attorno
+    return { x: centra(uw, p.x, p.w), y: centra(vh, p.y, p.h), w: uw, h: vh };
+  };
+
+  // ---- Il costo: più è basso, meglio la disposizione segue le regole
+  const terzi = [[A / 3, 1 / 3], [2 * A / 3, 1 / 3], [A / 3, 2 / 3], [2 * A / 3, 2 / 3]];
+  // Perché ogni collage nasca diverso: ogni seme preferisce un punto forte, e pesa le regole un po' a modo suo
+  const preferito = Math.floor(caso() * 4);
+  const estro = () => 0.75 + 0.5 * caso();
+  const regole = { giorni: 1.6 * estro(), colori: 1.2 * estro(), pieni: 1.4 * estro(), equilibrio: 3 * estro() };
+  const costo = (dettagli = false) => {
+    superficie(albero);
+    disponi(albero, 0, 0, A, 1);
+    let c = 0;
+    const voci = dettagli ? elementi.map(() => ({})) : null;
+    let mx = 0, my = 0, massa = 0;
+    for (let i = 0; i < n; i++) {
+      const e = elementi[i], k = caselle[i], peso = PESO_RUOLO[e.ruolo] || 1;
+      const t = ritaglio(e, k);
+      const tenuto = t.w * t.h;
+      c += 2.2 * peso * (1 - tenuto);
+      // la parte importante non si taglia mai
+      if (e.parte) {
+        const fuori = Math.max(0, e.parte.w - t.w) + Math.max(0, e.parte.h - t.h);
+        c += e.parteForte ? 40 * fuori + (fuori > 0 ? 8 : 0) : 8 * fuori;
+        if (voci) voci[i].parteIntera = fuori === 0;
+      }
+      if (voci) { voci[i].tenuto = tenuto; voci[i].taglio = t; }
+      // la protagonista su un punto forte: il centro della sua parte importante vicino a un terzo
+      const p = e.parte || { x: 0, y: 0, w: 1, h: 1 };
+      const cx = k.x + ((p.x + p.w / 2 - t.x) / t.w) * k.w, cy = k.y + ((p.y + p.h / 2 - t.y) / t.h) * k.h;
+      if (i === iP && n > 2) {
+        const d = Math.min(...terzi.map(([x, y]) => Math.hypot(x - cx, y - cy)));
+        const dp = Math.hypot(terzi[preferito][0] - cx, terzi[preferito][1] - cy);
+        c += 8 * Math.min(dp, d + 0.06);
+        if (voci) voci[i].puntoForte = d < 0.12;
+      }
+      // lo sguardo verso l'interno: chi guarda a destra sta a sinistra, e viceversa
+      if (e.sguardo) {
+        const fx = (k.x + ((e.sguardo.x - t.x) / t.w) * k.w) / A;
+        const male = e.sguardo.verso > 0 ? Math.max(0, fx - 0.42) : Math.max(0, 0.58 - fx);
+        c += 4 * peso * male;
+        if (voci) voci[i].sguardoDentro = male === 0;
+      }
+      // il peso visivo, per l'equilibrio
+      const m = k.w * k.h * (0.4 + e.ricchezza);
+      mx += m * (k.x + k.w / 2); my += m * (k.y + k.h / 2); massa += m;
+    }
+    c += regole.equilibrio * Math.max(0, Math.hypot(mx / massa - A / 2, my / massa - 0.5) - 0.04);
+    // I vicini: chi tocca chi, e per quanto
+    let lungo = 0, giorni = 0, colori = 0, pieni = 0;
+    for (let i = 0; i < n; i++) {
+      const a = caselle[i];
+      for (let j = i + 1; j < n; j++) {
+        const b = caselle[j];
+        let l = 0;
+        if (Math.abs(a.x + a.w - b.x) < 1e-9 || Math.abs(b.x + b.w - a.x) < 1e-9) l = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+        else if (Math.abs(a.y + a.h - b.y) < 1e-9 || Math.abs(b.y + b.h - a.y) < 1e-9) l = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+        if (l <= 1e-6) continue;
+        const ea = elementi[i], eb = elementi[j];
+        const dc = Math.hypot(ea.colore[0] - eb.colore[0], ea.colore[1] - eb.colore[1], ea.colore[2] - eb.colore[2]) / 441;
+        lungo += l;
+        if (ea.giorno !== eb.giorno) giorni += l;
+        colori += l * dc;
+        pieni += l * ea.ricchezza * eb.ricchezza;
+        if (voci) { voci[i].vicine = voci[i].vicine || []; voci[j].vicine = voci[j].vicine || []; voci[i].vicine.push({ j, dc }); voci[j].vicine.push({ j: i, dc }); }
+      }
+    }
+    if (lungo > 0) c += (regole.giorni * giorni + regole.colori * colori + regole.pieni * pieni) / lungo;
+    return dettagli ? { c, voci } : c;
+  };
+
+  // ---- La ricerca: piccoli cambiamenti, tenuti se migliorano (e qualche volta anche se no, all'inizio)
+  const copia = (nodo) => (nodo.foto !== undefined ? { foto: nodo.foto } : { taglio: nodo.taglio, a: copia(nodo.a), b: copia(nodo.b) });
+  let attuale = costo(), meglio = copia(albero), costoMeglio = attuale;
+  const interni = () => nodi(albero).filter((x) => x.foto === undefined);
+  for (let g = 0; g < giri && n > 1; g++) {
+    const temperatura = 0.6 * (1 - g / giri) + 0.002;
+    const prima = copia(albero);
+    const tipo = caso();
+    if (tipo < 0.35) {
+      // due foto si scambiano il posto
+      const foglie = nodi(albero).filter((x) => x.foto !== undefined);
+      const a = foglie[Math.floor(caso() * foglie.length)], b = foglie[Math.floor(caso() * foglie.length)];
+      [a.foto, b.foto] = [b.foto, a.foto];
+    } else if (tipo < 0.6) {
+      const x = interni(); const k = x[Math.floor(caso() * x.length)];
+      k.taglio = k.taglio === 'v' ? 'o' : 'v';
+    } else if (tipo < 0.75) {
+      const x = interni(); const k = x[Math.floor(caso() * x.length)];
+      [k.a, k.b] = [k.b, k.a];
+    } else if (n > 2) {
+      // una foto si sposta accanto a un'altra parte del foglio
+      const tutti = nodi(albero);
+      const foglie = tutti.filter((x) => x.foto !== undefined);
+      const via = foglie[Math.floor(caso() * foglie.length)];
+      const padre = tutti.find((x) => x.a === via || x.b === via);
+      const fratello = padre.a === via ? padre.b : padre.a;
+      Object.keys(padre).forEach((k) => delete padre[k]);
+      Object.assign(padre, fratello.foto !== undefined ? { foto: fratello.foto } : { taglio: fratello.taglio, a: fratello.a, b: fratello.b });
+      const resto = nodi(albero);
+      const dove = resto[Math.floor(caso() * resto.length)];
+      const vecchio = dove.foto !== undefined ? { foto: dove.foto } : { taglio: dove.taglio, a: dove.a, b: dove.b };
+      Object.keys(dove).forEach((k) => delete dove[k]);
+      const prima2 = caso() < 0.5;
+      Object.assign(dove, { taglio: caso() < 0.5 ? 'v' : 'o', a: prima2 ? { foto: via.foto } : vecchio, b: prima2 ? vecchio : { foto: via.foto } });
+    }
+    const nuovo = costo();
+    if (nuovo <= attuale || caso() < Math.exp((attuale - nuovo) / temperatura)) {
+      attuale = nuovo;
+      if (nuovo < costoMeglio) { costoMeglio = nuovo; meglio = copia(albero); }
+    } else albero = prima;
+  }
+  albero = meglio;
+  const { c, voci } = costo(true);
+  const tessere = elementi.map((e, i) => ({
+    id: e.id,
+    x: caselle[i].x / A, y: caselle[i].y, w: caselle[i].w / A, h: caselle[i].h,
+    taglio: voci[i].taglio,
+    motivi: { ...voci[i], vicine: (voci[i].vicine || []).map((v) => ({ id: elementi[v.j].id, stessoGiorno: elementi[v.j].giorno === e.giorno, colori: v.dc, ricchezza: elementi[v.j].ricchezza })) },
+  }));
+  return { tessere, costo: c, seme };
+}
+
+// ---- 95-fiamma.js
+// La fiamma (tappa 6): le braci accese diventano un collage sul foglio.
+// Per ora il collage è semplice: le foto si toccano con un filo chiaro fra l'una e l'altra.
+// Il vortice, la fenice e le sfumature arrivano con le prossime tappe.
+// Passando sopra a una foto (o con la tastiera) si legge perché sta lì.
+const sezioneFiamma = document.getElementById('fiamma');
+const banco = document.getElementById('banco');
+const foglio = document.getElementById('foglio');
+const foglioTela = document.getElementById('foglio-tela');
+const elencoTessere = document.getElementById('tessere');
+const nuvola = document.getElementById('nuvola');
+const fiammaStato = document.getElementById('fiamma-stato');
+const PROPORZIONE_FOGLIO = 3 / 2;
+
+const fiamma = { collage: null, elementi: [], braci: [], immagini: new Map(), giro: 0, inAttesa: false };
+
+const occhioFinito = () => cenere.occhioAssente || cenere.braci.every((b) => sguardoDi(b.foto) !== undefined || b.sguardoFallito);
+
+// Da una brace accesa, ciò che serve alla disposizione
+function elementoDi(b, mediana, protagonista) {
+  const f = b.foto, r = sguardoDi(f);
+  const persone = r ? personeIn(r) : 0;
+  const forte = !!r && (r.volti.length > 0 || r.chi.some((c) => VIVI_B[c.cosa] && c.quanto >= 0.5));
+  let sguardo = null;
+  if (r?.volti.length) {
+    const v = [...r.volti].sort((a, c) => c.w * c.h - a.w * a.h)[0];
+    if (Math.abs(v.sguardo) >= 0.15) sguardo = { verso: Math.sign(v.sguardo), x: v.x + v.w / 2 };
+  }
+  const dettaglio = r ? Math.min(1, Math.max(0, 0.5 + 0.35 * Math.log2(Math.max(r.nitidezza, 0.01) / (mediana || 1)))) : 0.5;
+  const ricchezza = r ? Math.min(1, 0.55 * dettaglio + (persone ? 0.3 : 0) + Math.min(0.15, vivacita(r.colori) / 400)) : 0.5;
+  return {
+    id: f.id, w: f.w, h: f.h,
+    ruolo: b === protagonista ? 'protagonista' : b.ruolo === 'comprimaria' ? 'comprimaria' : 'coro',
+    parte: r?.parte || null, parteForte: forte, sguardo,
+    giorno: chiaveGiorno(f.data), colore: f.colore, ricchezza,
+  };
+}
+
+function accendiFiamma() {
+  if (braciAccese() < 2) {
+    misuraAvviso.textContent = 'Per un collage servono almeno due braci accese.';
+    annuncia(misuraAvviso.textContent);
+    return;
+  }
+  if (!occhioFinito()) {
+    fiamma.inAttesa = true;
+    misuraAvviso.textContent = 'Aspetto che l\'occhio finisca di guardare le braci, poi accendo la fiamma.';
+    annuncia(misuraAvviso.textContent);
+    return;
+  }
+  fiamma.inAttesa = false;
+  if (/^Aspetto che l'occhio|^Per un collage/.test(misuraAvviso.textContent)) misuraAvviso.textContent = '';
+  nascondiSguardo();
+  sezioneCenere.hidden = true;
+  sezioneFiamma.hidden = false;
+  componiFiamma();
+  document.getElementById('titolo-fiamma').focus({ preventScroll: true });
+}
+
+function componiFiamma() {
+  const accese = cenere.braci.filter((b) => b.accesa);
+  const nitide = accese.map((b) => sguardoDi(b.foto)?.nitidezza).filter((v) => v !== undefined).sort((a, b) => a - b);
+  const mediana = nitide.length ? nitide[Math.floor(nitide.length / 2)] : 1;
+  const protagonista = accese.find((b) => b.ruolo === 'protagonista') || accese.find((b) => b.foto.id === cenere.protagonista) || accese[0];
+  fiamma.braci = accese;
+  fiamma.elementi = accese.map((b) => elementoDi(b, mediana, protagonista));
+  // «Un'altra fiamma» deve dare davvero un altro collage: se un seme ridà lo stesso, se ne prova un altro
+  const impronta = (c) => c && JSON.stringify(c.tessere.map((t) => [t.id, t.x.toFixed(3), t.y.toFixed(3)]));
+  const prima = impronta(fiamma.collage);
+  for (let prova = 0; prova < 6; prova++) {
+    const seme = (Math.random() * 4294967296) >>> 0;
+    fiamma.collage = componiCollage(fiamma.elementi, { proporzione: PROPORZIONE_FOGLIO, seme });
+    if (impronta(fiamma.collage) !== prima) break;
+  }
+  preparaTessere();
+  disegnaFoglio();
+  const nome = nomeSenzaEstensione(protagonista.foto);
+  fiammaStato.textContent = `Il collage è pronto: ${accese.length} foto, la protagonista è «${nome}». Ogni fiamma è diversa: «Un'altra fiamma» ne prova un'altra.`;
+  annuncia(`Il collage è pronto: ${accese.length} foto. La protagonista è «${nome}».`);
+}
+
+// ---- Le tessere: una per foto, sopra al disegno, per il mouse, la tastiera e i lettori di schermo
+function preparaTessere() {
+  nascondiNuvola();
+  elencoTessere.replaceChildren();
+  const ordine = [...fiamma.collage.tessere].sort((a, b) => (a.y - b.y > 0.02 ? 1 : b.y - a.y > 0.02 ? -1 : a.x - b.x));
+  ordine.forEach((t, k) => {
+    const b = fiamma.braci.find((x) => x.foto.id === t.id);
+    const li = document.createElement('li');
+    li.className = 'tessera';
+    li.dataset.foto = t.id;
+    li.tabIndex = k === 0 ? 0 : -1;
+    li.setAttribute('aria-label', nomeSenzaEstensione(b.foto));
+    const detto = document.createElement('span');
+    detto.id = `posto-${t.id}`; detto.hidden = true;
+    detto.textContent = perchePosto(t);
+    li.setAttribute('aria-describedby', detto.id);
+    li.append(detto);
+    li.style.left = `${t.x * 100}%`; li.style.top = `${t.y * 100}%`;
+    li.style.width = `${t.w * 100}%`; li.style.height = `${t.h * 100}%`;
+    elencoTessere.append(li);
+  });
+}
+
+// Il perché di un posto, in parole semplici
+function perchePosto(t) {
+  const e = fiamma.elementi.find((x) => x.id === t.id), m = t.motivi;
+  const nomeDi = (id) => nomeSenzaEstensione(fiamma.braci.find((b) => b.foto.id === id).foto);
+  const cx = t.x + t.w / 2, cy = t.y + t.h / 2;
+  const col = cx < 0.36 ? 'a sinistra' : cx > 0.64 ? 'a destra' : 'al centro';
+  const riga = cy < 0.36 ? 'in alto' : cy > 0.64 ? 'in basso' : '';
+  const dove = riga ? `${riga} ${col}` : col;
+  const frasi = [];
+  if (e.ruolo === 'protagonista') frasi.push(m.puntoForte ? `La protagonista, sul punto forte ${dove}.` : `La protagonista, ${dove}.`);
+  else if (e.ruolo === 'comprimaria') frasi.push(`Una comprimaria, ${dove}.`);
+  else frasi.push(`Fa parte del coro, ${dove}.`);
+  const motivi = [];
+  if (e.sguardo && m.sguardoDentro) motivi.push(`Guarda verso ${e.sguardo.verso > 0 ? 'destra' : 'sinistra'}, dentro il collage.`);
+  if (e.ricchezza < 0.35 && m.vicine.filter((v) => v.ricchezza > 0.5).length >= 2) motivi.push('È una foto calma: dà respiro a quelle vicine.');
+  const simile = [...m.vicine].sort((a, b) => a.colori - b.colori)[0];
+  if (simile && simile.colori < 0.1) motivi.push(`I suoi colori somigliano a quelli di «${nomeDi(simile.id)}», che le sta accanto.`);
+  const giorni = new Set(fiamma.elementi.map((x) => x.giorno)).size;
+  if (giorni > 1 && m.vicine.some((v) => v.stessoGiorno)) motivi.push('Sta vicino alle foto dello stesso giorno.');
+  frasi.push(...motivi.slice(0, 2));
+  if (m.tenuto < 0.85) {
+    if (e.parte && m.parteIntera) frasi.push(e.parteForte ? 'Ho tagliato i bordi, non le persone.' : 'Ho tagliato i bordi, non la parte importante.');
+    else frasi.push('Ho tagliato un poco i bordi.');
+  }
+  return frasi.join(' ');
+}
+
+// ---- Il disegno del foglio
+function misuraFoglio() {
+  const W = banco.clientWidth - 32, H = banco.clientHeight - 32;
+  const w = Math.max(120, Math.min(W, H * PROPORZIONE_FOGLIO));
+  return { w: Math.round(w), h: Math.round(w / PROPORZIONE_FOGLIO) };
+}
+
+// Una foto alla misura che serve: prima la miniatura, poi dal file, ridotta quanto basta
+async function immagineDi(foto, larghezza) {
+  const ce = fiamma.immagini.get(foto.id);
+  if (ce && ce.w >= Math.min(larghezza, foto.w) * 0.9) return ce.bitmap;
+  try {
+    const file = await foto.voce.getFile();
+    const w = Math.max(1, Math.round(Math.min(foto.w, larghezza)));
+    const bitmap = await createImageBitmap(file, { resizeWidth: w, resizeHeight: Math.max(1, Math.round(w * foto.h / foto.w)), resizeQuality: 'high' });
+    ce?.bitmap.close?.();
+    fiamma.immagini.set(foto.id, { bitmap, w });
+    return bitmap;
+  } catch { return ce?.bitmap || null; }
+}
+async function miniaturaDi(foto) {
+  const ce = fiamma.immagini.get(foto.id);
+  if (ce) return ce.bitmap;
+  try {
+    const bitmap = await createImageBitmap(await (await fetch(foto.miniatura)).blob());
+    if (!fiamma.immagini.has(foto.id)) fiamma.immagini.set(foto.id, { bitmap, w: bitmap.width });
+    return bitmap;
+  } catch { return null; }
+}
+
+async function disegnaFoglio() {
+  const giro = ++fiamma.giro;
+  const { w: W, h: H } = misuraFoglio();
+  const dpr = window.devicePixelRatio || 1;
+  foglio.style.width = `${W}px`; foglio.style.height = `${H}px`;
+  foglioTela.width = Math.round(W * dpr); foglioTela.height = Math.round(H * dpr);
+  const g = foglioTela.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.fillStyle = '#f3ece0'; g.fillRect(0, 0, W, H);
+  const filo = Math.max(2, Math.round(W * 0.004));
+  const dipingi = (t, img) => {
+    if (!img) return;
+    const x = t.x * W + filo / 2, y = t.y * H + filo / 2, w = t.w * W - filo, h = t.h * H - filo;
+    const q = t.taglio;
+    g.drawImage(img, q.x * img.width, q.y * img.height, q.w * img.width, q.h * img.height, x, y, w, h);
+  };
+  const tessere = fiamma.collage.tessere;
+  const fotoDi = (t) => fiamma.braci.find((b) => b.foto.id === t.id).foto;
+  // prima le miniature, subito; poi le foto alla misura giusta
+  const miniature = await Promise.all(tessere.map((t) => miniaturaDi(fotoDi(t))));
+  if (giro !== fiamma.giro) return;
+  tessere.forEach((t, i) => dipingi(t, miniature[i]));
+  for (const t of tessere) {
+    const foto = fotoDi(t);
+    const serve = ((t.w * W) / t.taglio.w) * dpr;
+    if (serve <= (fiamma.immagini.get(foto.id)?.w || 0)) continue;
+    const img = await immagineDi(foto, serve);
+    if (giro !== fiamma.giro) return;
+    dipingi(t, img);
+  }
+  foglio.dataset.pronto = giro;
+}
+
+// ---- La nuvoletta col perché
+function mostraNuvola(li) {
+  const nome = document.createElement('strong');
+  nome.textContent = li.getAttribute('aria-label');
+  nuvola.replaceChildren(nome, document.createElement('br'), li.querySelector('span').textContent);
+  nuvola.dataset.foto = li.dataset.foto;
+  nuvola.hidden = false;
+  const r = li.getBoundingClientRect(), s = sezioneFiamma.getBoundingClientRect();
+  const largo = nuvola.offsetWidth, alto = nuvola.offsetHeight;
+  let x = r.left + r.width / 2 - largo / 2, y = r.top + r.height / 2 + 12;
+  if (y + alto > s.height - 8) y = r.top + r.height / 2 - alto - 12;
+  x = Math.max(8, Math.min(s.width - largo - 8, x));
+  nuvola.style.left = `${x}px`; nuvola.style.top = `${Math.max(8, y)}px`;
+}
+function nascondiNuvola() { nuvola.hidden = true; delete nuvola.dataset.foto; }
+const tesseraDi = (el) => el?.closest?.('.tessera');
+elencoTessere.addEventListener('pointerover', (e) => { const li = tesseraDi(e.target); if (li) mostraNuvola(li); });
+elencoTessere.addEventListener('pointerout', (e) => { if (!tesseraDi(e.relatedTarget) && document.activeElement !== tesseraDi(e.target)) nascondiNuvola(); });
+elencoTessere.addEventListener('focusin', (e) => { const li = tesseraDi(e.target); if (li) mostraNuvola(li); });
+elencoTessere.addEventListener('focusout', nascondiNuvola);
+elencoTessere.addEventListener('keydown', (e) => {
+  const tutte = [...elencoTessere.children];
+  const i = tutte.indexOf(tesseraDi(e.target));
+  if (i < 0) return;
+  let j = i;
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') j = Math.min(tutte.length - 1, i + 1);
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') j = Math.max(0, i - 1);
+  else if (e.key === 'Home') j = 0;
+  else if (e.key === 'End') j = tutte.length - 1;
+  else return;
+  e.preventDefault();
+  tutte.forEach((li, k) => { li.tabIndex = k === j ? 0 : -1; });
+  tutte[j].focus();
+});
+
+function tornaAllaCenere() {
+  fiamma.giro++;
+  nascondiNuvola();
+  sezioneFiamma.hidden = true;
+  sezioneCenere.hidden = false;
+  document.getElementById('cmd-fiamma').focus();
+}
+
+document.getElementById('cmd-fiamma').addEventListener('click', accendiFiamma);
+document.getElementById('cmd-altra-fiamma').addEventListener('click', () => { componiFiamma(); });
+document.getElementById('cmd-torna-cenere').addEventListener('click', tornaAllaCenere);
+let attesaFoglio = 0;
+new ResizeObserver(() => {
+  if (sezioneFiamma.hidden || !fiamma.collage) return;
+  clearTimeout(attesaFoglio);
+  attesaFoglio = setTimeout(() => { nascondiNuvola(); disegnaFoglio(); }, 120);
+}).observe(banco);
 
 })();
 </script>

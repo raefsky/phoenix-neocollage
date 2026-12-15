@@ -55,6 +55,7 @@ node strumenti/prova-gerarchia.mjs
 node strumenti/prova-disposizione.mjs
 node strumenti/prova-morbido.mjs
 node strumenti/prova-sparse.mjs
+node strumenti/prova-fenice.mjs
 ```
 
 Le foto di prova sono disegnate dal codice in `strumenti/foto-prova.mjs`: quindici foto in tre giornate, di forme diverse, con la data di scatto scritta dentro come fa una fotocamera, più due foto quasi uguali e una mossa. `scriviFoto` scrive un elenco qualsiasi, anche foto senza data o in PNG. Mai foto vere di persone.
@@ -90,5 +91,11 @@ Quando l'occhio finisce, l'app spegne le foto mosse e i doppioni meno nitidi, ma
 `src/js/93-sparse.js` calcola dove va ogni foto appoggiata, partendo dalla sua casella della disposizione. Carta: la foto un poco più piccola della casella, quasi dritta, qualche bordo sopra l'altro. Istantanee: una foto quasi quadrata con la cornice bianca, più ruotata e più spostata, tanto meno quanto più conta. Il coro si disegna per primo, la protagonista per ultima. Nessuna foto può coprire la parte importante di una foto sotto: si controlla con i poligoni ruotati e, se serve, la foto di sopra si stringe, si raddrizza e torna verso il suo posto; nei casi rari che restano, ogni foto torna dentro la sua casella. Lo sfondo è fatto con le foto stesse, ridotte a pochi punti e poi ingrandite, quindi molto sfocate, e un po' scurite.
 
 `prova-sparse.mjs` prova il metodo con tante raccolte inventate e poi la scelta dello stile nell'app.
+
+## La fenice
+
+`src/js/97-fenice.js` disegna l'effetto su una tela sopra al foglio, mentre sotto il collage vero è già pronto. In poco più di quattro secondi: le braci girano in un vortice, la fenice sale, il fronte di fuoco scopre il collage dal basso, a matita si vedono le cuciture o i contorni delle foto, e alla fine c'è un lampo d'oro. Le braci del vortice sono copie delle miniature, perché il foglio intanto le sostituisce con le foto grandi. La fenice parte solo con «Accendi la fiamma» e «Un'altra fiamma». Sul foglio, `data-fenice` dice com'è andata: «in volo», «finita» o «saltata».
+
+`prova-fenice.mjs` usa l'orologio della pagina a comando, così i tempi non dipendono dalla macchina. Le altre prove spengono gli effetti, scrivendo `phoenix-effetti` nella memoria del browser.
 
 Serve solo Node per montare. Per icone e prove servono Playwright e Chromium.

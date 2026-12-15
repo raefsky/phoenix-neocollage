@@ -35,3 +35,5 @@
 .stili input:checked + span { background: var(--oro); color: var(--brace); }
 .stili input:focus-visible + span { outline: 3px solid var(--pergamena); outline-offset: -3px; }
 .stili label:hover input:not(:checked) + span { background: rgba(255, 198, 90, .12); }
+.foglio-fuoco { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 50; cursor: pointer; }
+.foglio.in-volo .tessere { visibility: hidden; }

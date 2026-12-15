@@ -74,6 +74,7 @@ function componiFiamma() {
   }
   preparaTessere();
   disegnaFoglio();
+  avviaFenice();
   const nome = nomeSenzaEstensione(protagonista.foto);
   fiammaStato.textContent = `Il collage è pronto: ${accese.length} foto, la protagonista è «${nome}». Ogni fiamma è diversa: «Un'altra fiamma» ne prova un'altra.`;
   annuncia(`Il collage è pronto: ${accese.length} foto. La protagonista è «${nome}».`);
@@ -344,6 +345,7 @@ elencoTessere.addEventListener('keydown', (e) => {
 });
 
 function tornaAllaCenere() {
+  fermaFenice();
   fiamma.giro++;
   nascondiNuvola();
   sezioneFiamma.hidden = true;

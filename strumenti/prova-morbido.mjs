@@ -171,6 +171,7 @@ const errori = [];
 app.on('pageerror', (e) => errori.push(e.message));
 app.on('console', (m) => { if (m.type() === 'error') errori.push(m.text()); });
 await app.addInitScript(() => {
+  localStorage.setItem('phoenix-effetti', 'no'); // la fenice si prova a parte
   window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Prova');
 });
 await app.goto(url);

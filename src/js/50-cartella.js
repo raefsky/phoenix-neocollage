@@ -2,17 +2,19 @@
 // Si leggono solo le foto che stanno nella cartella, non quelle delle cartelle interne.
 // Le foto non si modificano mai e non lasciano il computer.
 const FORMATI_FOTO = /\.(jpe?g|png|webp|avif|gif)$/i;
+const FILE_PROGETTO = /\.phoenix$/i;
 const LATO_MINIATURA = 360;
 
 async function scegliCartella() {
   if (window.showDirectoryPicker) {
     try {
       const cartella = await window.showDirectoryPicker({ id: 'phoenix-foto', mode: 'read' });
-      const file = [];
+      const file = [], progetti = [];
       for await (const voce of cartella.values()) {
         if (voce.kind === 'file' && FORMATI_FOTO.test(voce.name)) file.push(voce);
+        else if (voce.kind === 'file' && FILE_PROGETTO.test(voce.name)) progetti.push(voce);
       }
-      return { nome: cartella.name, file, cartella };
+      return { nome: cartella.name, file, progetti, cartella };
     } catch (e) {
       if (e.name === 'AbortError') return null;
       throw e;
@@ -26,9 +28,9 @@ async function scegliCartella() {
       const tutti = [...scelta.files];
       if (!tutti.length) { ok(null); return; }
       const nome = tutti[0].webkitRelativePath.split('/')[0];
-      const file = tutti.filter((f) => f.webkitRelativePath.split('/').length === 2 && FORMATI_FOTO.test(f.name))
-        .map((f) => ({ name: f.name, getFile: async () => f }));
-      ok({ nome, file, cartella: null });
+      const qui = tutti.filter((f) => f.webkitRelativePath.split('/').length === 2);
+      const voce = (f) => ({ name: f.name, getFile: async () => f });
+      ok({ nome, file: qui.filter((f) => FORMATI_FOTO.test(f.name)).map(voce), progetti: qui.filter((f) => FILE_PROGETTO.test(f.name)).map(voce), cartella: null });
     });
     scelta.addEventListener('cancel', () => ok(null));
     scelta.click();

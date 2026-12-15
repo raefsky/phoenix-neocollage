@@ -57,6 +57,7 @@ node strumenti/prova-morbido.mjs
 node strumenti/prova-sparse.mjs
 node strumenti/prova-fenice.mjs
 node strumenti/prova-opzioni.mjs
+node strumenti/prova-progetto.mjs
 ```
 
 Le foto di prova sono disegnate dal codice in `strumenti/foto-prova.mjs`: quindici foto in tre giornate, di forme diverse, con la data di scatto scritta dentro come fa una fotocamera, più due foto quasi uguali e una mossa. `scriviFoto` scrive un elenco qualsiasi, anche foto senza data o in PNG. Mai foto vere di persone.
@@ -106,4 +107,10 @@ Serve solo Node per montare. Per icone e prove servono Playwright e Chromium.
 `src/js/94-formati.js` fa i calcoli, senza pagina: le misure dei formati, la scelta delle foto quando se ne vogliono meno, l'atmosfera sui pixel, il controllo della stampa e la misura da proporre. L'ordine «seguendo il tempo» è una regola in più della disposizione (`90-disposizione.js`): costa caro quando una foto più nuova sta a sinistra di una più vecchia, o sopra di lei nella stessa colonna. `src/js/96-opzioni.js` è il pannello: cambiare formato, numero di foto o ordine ricompone il collage con lo stesso seme; atmosfera e sfondo lo ridisegnano soltanto. Sul foglio, `data-stampa` dice se le foto bastano per la stampa.
 
 `prova-opzioni.mjs` prova prima i calcoli da soli, poi il pannello nell'app.
+
+## Il progetto
+
+`src/js/98-progetto.js` scrive e legge il file `.phoenix`: un JSON con `app`, `formato` (oggi 1) e `versione`. Nel file ogni foto è un numero, il suo posto nell'elenco `foto`; riaprendo, le foto si ritrovano per nome e misura e i numeri tornano quelli della sessione. Ciò che l'occhio aveva visto torna nella sua memoria, quindi la cenere si riempie subito; la fiamma aspetta che l'occhio abbia dato i ruoli, poi rimette il collage salvato com'è. Per sapere se ci sono modifiche non salvate si confronta la parte del progetto che cambia con quella dell'ultimo salvataggio.
+
+`prova-progetto.mjs` salva, chiude, riapre e confronta; prova anche il secondo progetto, una foto che manca e il salvataggio senza permesso.
 

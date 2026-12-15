@@ -78,7 +78,15 @@ function componiFiamma({ nuova = true } = {}) {
   // «Un'altra fiamma» deve dare davvero un altro collage: se un seme ridà lo stesso, se ne prova un altro
   const impronta = (c) => c && JSON.stringify(c.tessere.map((t) => [t.id, t.x.toFixed(3), t.y.toFixed(3)]));
   const prima = impronta(fiamma.collage);
-  if (!nuova && fiamma.collage) fiamma.collage = componiCollage(fiamma.elementi, { ...regole, seme: fiamma.collage.seme });
+  // Un progetto riaperto (tappa 11): lo stesso collage, se le foto sono ancora quelle
+  const ripresa = fiamma.ripresa;
+  fiamma.ripresa = null;
+  if (ripresa) {
+    const ids = new Set(fiamma.elementi.map((e) => e.id));
+    const stessi = ripresa.collage && ripresa.collage.tessere.length === ids.size && ripresa.collage.tessere.every((t) => ids.has(t.id));
+    ripresa.ricomposto = !stessi;
+    fiamma.collage = stessi ? ripresa.collage : componiCollage(fiamma.elementi, { ...regole, seme: ripresa.collage?.seme ?? 1 });
+  } else if (!nuova && fiamma.collage) fiamma.collage = componiCollage(fiamma.elementi, { ...regole, seme: fiamma.collage.seme });
   else {
     for (let prova = 0; prova < 6; prova++) {
       const seme = (Math.random() * 4294967296) >>> 0;
@@ -91,6 +99,7 @@ function componiFiamma({ nuova = true } = {}) {
   const nome = nomeSenzaEstensione(protagonista.foto);
   fiammaStato.textContent = `Il collage è pronto: ${accese.length} foto, la protagonista è «${nome}». Ogni fiamma è diversa: «Un'altra fiamma» ne prova un'altra.`;
   aggiornaQuante(tutte.length);
+  if (ripresa) { progettoRiaperto(ripresa, accese.length, nome); return; }
   if (!nuova) return;
   avviaFenice();
   annuncia(`Il collage è pronto: ${accese.length} foto. La protagonista è «${nome}».`);

@@ -389,6 +389,12 @@ button { font: inherit; color: inherit; }
   .tavolo { flex-direction: column; }
   .opzioni { width: auto; max-height: 48%; border-left: 0; border-top: 1px solid rgba(255, 198, 90, .25); }
 }
+
+/* Il progetto (tappa 11): la scheda che propone di riaprirlo */
+.scheda .progetti { list-style: none; margin: 1.1rem 0; padding: 0; display: grid; gap: .8rem; }
+.progetti li { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; }
+.progetto-detto { color: var(--cenere); font-size: .95rem; }
+#scheda-progetti > .tasto { margin-top: .4rem; }
 </style>
 </head>
 <body>
@@ -527,6 +533,7 @@ button { font: inherit; color: inherit; }
     <button type="button" class="tasto" id="cmd-opzioni" aria-expanded="false" aria-controls="opzioni">Opzioni</button>
     <button type="button" class="tasto interruttore" id="cmd-accordo" aria-pressed="false">Accorda i colori</button>
     <button type="button" class="tasto interruttore" id="cmd-effetti" aria-pressed="true">Effetti</button>
+    <button type="button" class="tasto" id="cmd-salva" aria-keyshortcuts="Control+S">Salva il progetto</button>
     <button type="button" class="tasto" id="cmd-torna-cenere">Torna alla cenere</button>
     <button type="button" class="tasto-pieno" id="cmd-altra-fiamma">Un'altra fiamma</button>
   </div>
@@ -543,9 +550,16 @@ button { font: inherit; color: inherit; }
   <button type="button" class="tasto-info" id="cmd-info">Informazioni</button>
 </footer>
 
+<dialog class="scheda" id="scheda-progetti" aria-labelledby="titolo-progetti" aria-describedby="progetti-frase">
+  <h2 id="titolo-progetti">In questa cartella c'è un progetto</h2>
+  <p id="progetti-frase">Lo riapro? Ritroverai lo stesso collage.</p>
+  <ul class="progetti" id="elenco-progetti"></ul>
+  <button type="button" class="tasto" id="cmd-da-capo">No, comincio da capo</button>
+</dialog>
+
 <dialog class="scheda" id="scheda-info" aria-labelledby="titolo-info">
   <h2 id="titolo-info">Phoenix NeoCollage</h2>
-  <p class="scheda-versione">Versione 0.10.0</p>
+  <p class="scheda-versione">Versione 0.11.0</p>
   <h3>Le tue foto</h3>
   <p>Le foto restano sul tuo computer. L'app non le invia a nessuno: non c'è un server e non serve un account. Le foto originali non si toccano mai.</p>
   <h3>Licenza</h3>
@@ -968,17 +982,19 @@ function descriviSguardo(r, giudizio, nomeDi, giaDetto = null) {
 // Si leggono solo le foto che stanno nella cartella, non quelle delle cartelle interne.
 // Le foto non si modificano mai e non lasciano il computer.
 const FORMATI_FOTO = /\.(jpe?g|png|webp|avif|gif)$/i;
+const FILE_PROGETTO = /\.phoenix$/i;
 const LATO_MINIATURA = 360;
 
 async function scegliCartella() {
   if (window.showDirectoryPicker) {
     try {
       const cartella = await window.showDirectoryPicker({ id: 'phoenix-foto', mode: 'read' });
-      const file = [];
+      const file = [], progetti = [];
       for await (const voce of cartella.values()) {
         if (voce.kind === 'file' && FORMATI_FOTO.test(voce.name)) file.push(voce);
+        else if (voce.kind === 'file' && FILE_PROGETTO.test(voce.name)) progetti.push(voce);
       }
-      return { nome: cartella.name, file, cartella };
+      return { nome: cartella.name, file, progetti, cartella };
     } catch (e) {
       if (e.name === 'AbortError') return null;
       throw e;
@@ -992,9 +1008,9 @@ async function scegliCartella() {
       const tutti = [...scelta.files];
       if (!tutti.length) { ok(null); return; }
       const nome = tutti[0].webkitRelativePath.split('/')[0];
-      const file = tutti.filter((f) => f.webkitRelativePath.split('/').length === 2 && FORMATI_FOTO.test(f.name))
-        .map((f) => ({ name: f.name, getFile: async () => f }));
-      ok({ nome, file, cartella: null });
+      const qui = tutti.filter((f) => f.webkitRelativePath.split('/').length === 2);
+      const voce = (f) => ({ name: f.name, getFile: async () => f });
+      ok({ nome, file: qui.filter((f) => FORMATI_FOTO.test(f.name)).map(voce), progetti: qui.filter((f) => FILE_PROGETTO.test(f.name)).map(voce), cartella: null });
     });
     scelta.addEventListener('cancel', () => ok(null));
     scelta.click();
@@ -1190,7 +1206,7 @@ const anteprimaFoto = document.getElementById('anteprima-foto');
 const anteprimaNome = document.getElementById('anteprima-nome');
 const annuncio = document.getElementById('annuncio');
 
-const cielo = { costellazioni: [], foto: [], scelte: new Set(), nomeCartella: '' };
+const cielo = { costellazioni: [], foto: [], scelte: new Set(), nomeCartella: '', cartella: null };
 
 const annuncia = (testo) => { annuncio.textContent = ''; setTimeout(() => { annuncio.textContent = testo; }, 30); };
 const foto1 = (n, una, tante) => (n === 1 ? una : tante.replace('#', n));
@@ -1225,9 +1241,13 @@ async function apriCartella() {
   for (const f of cielo.foto) URL.revokeObjectURL(f.miniatura);
   cielo.foto = foto;
   cielo.nomeCartella = scelta.nome;
+  cielo.cartella = scelta.cartella;
   cielo.costellazioni = raccogliCostellazioni(foto);
   cielo.scelte = new Set();
+  nuovaCartellaPerIlProgetto();
   mostraCielo(scartati);
+  // Se nella cartella c'è un progetto, l'app chiede se riaprirlo (tappa 11)
+  if (scelta.progetti?.length) offriProgetti(scelta.progetti);
 }
 
 function mostraSoglia(nota) {
@@ -1948,6 +1968,7 @@ function avviaOcchio() {
   };
   cenere.riassunto = '';
   cenere.occhioAssente = false;
+  let concluso = false; // l'occhio conclude una volta sola, anche quando ricorda tutte le foto
   occhioStato.textContent = 'L\'occhio si prepara a guardare le braci…';
   guardaFotoConOcchio(elenco, (foto, r) => {
     const b = cenere.braci.find((k) => k.foto === foto);
@@ -1959,15 +1980,17 @@ function avviaOcchio() {
     aggiorna();
     const prossima = cenere.braci.find((k) => sguardoDi(k.foto) === undefined && !k.sguardoFallito);
     prossima?.tasto?.classList.add('guardata');
-    if (fatte() === cenere.braci.length) {
+    if (!concluso && fatte() === cenere.braci.length) {
+      concluso = true;
       const riassunto = concludiOcchio();
       for (const k of cenere.braci) { segnaBrace(k); mostraSguardoBrace(k); }
       posizionaBraci();
       aggiornaMisura(false);
       cenere.riassunto = riassunto;
       aggiorna();
-      annuncia(`L'occhio ha guardato tutte le braci. ${riassunto}`);
+      // se la fiamma aspettava l'occhio, sarà lei a parlare
       if (fiamma.inAttesa && !sezioneCenere.hidden) accendiFiamma();
+      else annuncia(`L'occhio ha guardato tutte le braci. ${riassunto}`);
     }
   }).then((partito) => {
     if (partito === false) {
@@ -2995,7 +3018,15 @@ function componiFiamma({ nuova = true } = {}) {
   // «Un'altra fiamma» deve dare davvero un altro collage: se un seme ridà lo stesso, se ne prova un altro
   const impronta = (c) => c && JSON.stringify(c.tessere.map((t) => [t.id, t.x.toFixed(3), t.y.toFixed(3)]));
   const prima = impronta(fiamma.collage);
-  if (!nuova && fiamma.collage) fiamma.collage = componiCollage(fiamma.elementi, { ...regole, seme: fiamma.collage.seme });
+  // Un progetto riaperto (tappa 11): lo stesso collage, se le foto sono ancora quelle
+  const ripresa = fiamma.ripresa;
+  fiamma.ripresa = null;
+  if (ripresa) {
+    const ids = new Set(fiamma.elementi.map((e) => e.id));
+    const stessi = ripresa.collage && ripresa.collage.tessere.length === ids.size && ripresa.collage.tessere.every((t) => ids.has(t.id));
+    ripresa.ricomposto = !stessi;
+    fiamma.collage = stessi ? ripresa.collage : componiCollage(fiamma.elementi, { ...regole, seme: ripresa.collage?.seme ?? 1 });
+  } else if (!nuova && fiamma.collage) fiamma.collage = componiCollage(fiamma.elementi, { ...regole, seme: fiamma.collage.seme });
   else {
     for (let prova = 0; prova < 6; prova++) {
       const seme = (Math.random() * 4294967296) >>> 0;
@@ -3008,6 +3039,7 @@ function componiFiamma({ nuova = true } = {}) {
   const nome = nomeSenzaEstensione(protagonista.foto);
   fiammaStato.textContent = `Il collage è pronto: ${accese.length} foto, la protagonista è «${nome}». Ogni fiamma è diversa: «Un'altra fiamma» ne prova un'altra.`;
   aggiornaQuante(tutte.length);
+  if (ripresa) { progettoRiaperto(ripresa, accese.length, nome); return; }
   if (!nuova) return;
   avviaFenice();
   annuncia(`Il collage è pronto: ${accese.length} foto. La protagonista è «${nome}».`);
@@ -3527,8 +3559,19 @@ tastoMisuraAdatta.addEventListener('click', () => {
   sceltaFormato.focus();
 });
 
-mostraFormato();
-mostraSfondo();
+// Tutto il pannello come dicono le opzioni: serve quando si riapre un progetto
+function mostraOpzioni() {
+  const o = fiamma.opzioni;
+  mostraFormato();
+  mostraSfondo();
+  campoDpi.value = o.dpi;
+  sceltaAtmosfera.value = o.atmosfera;
+  campoColore.value = o.colore;
+  for (const r of document.querySelectorAll('input[name="op-sfondo"]')) r.checked = r.value === o.sfondo;
+  for (const r of document.querySelectorAll('input[name="op-ordine"]')) r.checked = r.value === o.ordine;
+}
+
+mostraOpzioni();
 
 // ---- 97-fenice.js
 // La fenice (tappa 9): mentre il collage si forma, le braci girano in un vortice, la fenice sale
@@ -3801,6 +3844,283 @@ function matitaSfumata(matita, fronte, H, W) {
 
 foglioFuoco.addEventListener('click', fermaFenice);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && volo.attivo) { e.preventDefault(); fermaFenice(); annuncia('Ecco il collage.'); } });
+
+// ---- 98-progetto.js
+// Il progetto «Phoenix» (tappa 11): un file che ricorda tutto, nella cartella delle foto.
+// Ricorda quali foto (per nome e misura, senza copiarle), le braci, la protagonista, i nomi delle
+// costellazioni, ciò che l'occhio ha visto, il collage esatto con il suo seme, lo stile e le opzioni.
+// Non ricorda il luogo né i dati della fotocamera.
+// Il file si chiama «Phoenix.phoenix»; se il nome c'è già, «Phoenix 2.phoenix», e così via.
+// I salvataggi dopo il primo aggiornano lo stesso file. Dove il browser non sa scrivere nelle
+// cartelle, il file si scarica. Aprendo una cartella con un progetto, l'app chiede se riaprirlo.
+const FORMATO_PROGETTO = 1;
+const VERSIONE_APP = '0.11.0';
+const progetto = { file: null, nome: '', firma: null, salvando: false };
+const schedaProgetti = document.getElementById('scheda-progetti');
+const elencoProgetti = document.getElementById('elenco-progetti');
+
+function nuovaCartellaPerIlProgetto() {
+  progetto.file = null; progetto.nome = ''; progetto.firma = null;
+}
+
+// ---- Ciò che il progetto ricorda
+// Le foto del progetto sono quelle scelte nel cielo; nel file ognuna è un numero, il suo posto nell'elenco.
+function fotoDelProgetto() { return cielo.foto.filter((f) => cielo.scelte.has(f.id)); }
+
+function collageNelFile(collage, indice) {
+  if (!collage) return null;
+  return {
+    seme: collage.seme, costo: collage.costo,
+    tessere: collage.tessere.map((t) => ({
+      ...t, id: indice.get(t.id),
+      motivi: { ...t.motivi, vicine: (t.motivi?.vicine || []).map((v) => ({ ...v, id: indice.get(v.id) })) },
+    })),
+  };
+}
+
+// La parte che cambia mentre si lavora: serve anche per sapere se ci sono modifiche non salvate
+function nucleoDelProgetto() {
+  const foto = fotoDelProgetto();
+  const indice = new Map(foto.map((f, i) => [f.id, i]));
+  const tra = (insieme) => [...insieme].filter((id) => indice.has(id)).map((id) => indice.get(id)).sort((a, b) => a - b);
+  const braci = cenere.braci.filter((b) => indice.has(b.foto.id));
+  return {
+    foto: foto.map((f) => f.nome),
+    nomi: cielo.costellazioni.map((c) => ({ nome: c.nome, foto: c.foto.map((f) => f.nome).sort() })),
+    accese: braci.filter((b) => b.accesa).map((b) => indice.get(b.foto.id)).sort((a, b) => a - b),
+    spenteDallOcchio: braci.filter((b) => !b.accesa && b.spentaDallOcchio).map((b) => [indice.get(b.foto.id), b.spentaDallOcchio]),
+    toccate: tra(cenere.toccate), giudicate: tra(cenere.giudicate),
+    protagonista: indice.has(cenere.protagonista) ? indice.get(cenere.protagonista) : null,
+    stile: fiamma.stile, accordo: fiamma.accordo, opzioni: { ...fiamma.opzioni },
+    collage: collageNelFile(fiamma.collage, indice),
+  };
+}
+const firmaProgetto = () => JSON.stringify(nucleoDelProgetto());
+
+async function datiDelProgetto() {
+  const nucleo = nucleoDelProgetto();
+  const foto = fotoDelProgetto();
+  const misure = await Promise.all(foto.map(async (f) => { try { return (await f.voce.getFile()).size; } catch { return null; } }));
+  return {
+    app: 'Phoenix NeoCollage', formato: FORMATO_PROGETTO, versione: VERSIONE_APP, salvato: new Date().toISOString(),
+    ...nucleo,
+    foto: foto.map((f, i) => ({ nome: f.nome, misura: misure[i], w: f.w, h: f.h })),
+    sguardi: foto.map((f) => sguardoDi(f) ?? null),
+  };
+}
+
+// ---- Salvare
+async function nomeLibero(cartella) {
+  for (let k = 1; k < 1000; k++) {
+    const nome = k === 1 ? 'Phoenix.phoenix' : `Phoenix ${k}.phoenix`;
+    try { await cartella.getFileHandle(nome); } catch (e) { if (e.name === 'NotFoundError') return nome; throw e; }
+  }
+  throw new Error('troppi progetti');
+}
+
+async function permessoDiScrivere(cartella) {
+  if (!cartella.queryPermission) return true;
+  if ((await cartella.queryPermission({ mode: 'readwrite' })) === 'granted') return true;
+  return (await cartella.requestPermission({ mode: 'readwrite' })) === 'granted';
+}
+
+function scaricaProgetto(testo) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([testo], { type: 'application/json' }));
+  a.download = progetto.nome || 'Phoenix.phoenix';
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+async function salvaProgetto() {
+  if (!fiamma.collage || progetto.salvando) return;
+  progetto.salvando = true;
+  const tasto = document.getElementById('cmd-salva');
+  tasto.disabled = true;
+  try {
+    const firma = firmaProgetto();
+    const testo = JSON.stringify(await datiDelProgetto());
+    const cartella = cielo.cartella;
+    let frase = '';
+    if (cartella?.getFileHandle) {
+      let permesso = false;
+      try { permesso = await permessoDiScrivere(cartella); } catch { permesso = false; }
+      if (permesso) {
+        const primo = !progetto.file;
+        if (primo) {
+          const nome = await nomeLibero(cartella);
+          progetto.file = await cartella.getFileHandle(nome, { create: true });
+          progetto.nome = nome;
+        }
+        const scrittura = await progetto.file.createWritable();
+        await scrittura.write(testo);
+        await scrittura.close();
+        frase = primo
+          ? `Ho salvato il progetto in «${progetto.nome}», nella cartella «${cielo.nomeCartella}». Le foto non le ho toccate.`
+          : `Ho aggiornato il progetto «${progetto.nome}».`;
+      } else {
+        scaricaProgetto(testo);
+        frase = 'Il browser non mi ha dato il permesso di scrivere nella cartella, quindi ho scaricato il progetto. Mettilo nella cartella delle foto: la prossima volta lo ritrovo da solo.';
+      }
+    } else {
+      scaricaProgetto(testo);
+      frase = `Ho scaricato il progetto «${progetto.nome || 'Phoenix.phoenix'}»: lo trovi tra i file scaricati. Mettilo nella cartella delle foto: la prossima volta lo ritrovo da solo.`;
+    }
+    progetto.firma = firma;
+    fiammaStato.textContent = frase;
+    annuncia(frase);
+    foglio.dataset.salvato = progetto.nome || 'scaricato';
+  } catch {
+    const frase = 'Non sono riuscito a salvare il progetto. Riprova tra poco.';
+    fiammaStato.textContent = frase;
+    annuncia(frase);
+  } finally {
+    progetto.salvando = false;
+    tasto.disabled = false;
+  }
+}
+document.getElementById('cmd-salva').addEventListener('click', salvaProgetto);
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 's' && !sezioneFiamma.hidden) {
+    e.preventDefault();
+    salvaProgetto();
+  }
+});
+// Chiudendo l'app con modifiche non salvate, il browser chiede se uscire davvero
+window.addEventListener('beforeunload', (e) => {
+  if (!fiamma.collage || progetto.firma === firmaProgetto()) return;
+  e.preventDefault();
+  e.returnValue = '';
+});
+
+// ---- Riaprire
+async function offriProgetti(voci) {
+  const letti = [];
+  for (const voce of voci) {
+    try {
+      const file = await voce.getFile();
+      const dati = JSON.parse(await file.text());
+      if (dati?.app !== 'Phoenix NeoCollage' || !Array.isArray(dati.foto) || !(dati.formato <= FORMATO_PROGETTO)) continue;
+      letti.push({ voce, nome: file.name, dati, salvato: new Date(dati.salvato || file.lastModified) });
+    } catch { /* un file che non si legge non si propone */ }
+  }
+  if (!letti.length || volta.hidden) return;
+  letti.sort((a, b) => b.salvato - a.salvato);
+  const uno = letti.length === 1;
+  document.getElementById('titolo-progetti').textContent = uno ? 'In questa cartella c\'è un progetto' : `In questa cartella ci sono ${letti.length} progetti`;
+  document.getElementById('progetti-frase').textContent = uno ? 'Lo riapro? Ritroverai lo stesso collage.' : 'Quale riapro? Ritroverai lo stesso collage.';
+  elencoProgetti.replaceChildren(...letti.map((p) => {
+    const li = document.createElement('li');
+    const tasto = document.createElement('button');
+    tasto.type = 'button';
+    tasto.className = 'tasto-pieno';
+    const n = p.dati.accese?.length ?? p.dati.foto.length;
+    tasto.textContent = `Riapri «${p.nome.replace(FILE_PROGETTO, '')}»`;
+    const detto = document.createElement('span');
+    detto.className = 'progetto-detto';
+    detto.textContent = `Salvato ${dataInParole(p.salvato)}, ${n === 1 ? 'una foto' : `${n} foto`}.`;
+    tasto.addEventListener('click', () => { schedaProgetti.close(); riapriProgetto(p); });
+    li.append(tasto, detto);
+    return li;
+  }));
+  schedaProgetti.showModal();
+  elencoProgetti.querySelector('button').focus();
+}
+document.getElementById('cmd-da-capo').addEventListener('click', () => schedaProgetti.close());
+schedaProgetti.addEventListener('close', () => { if (!volta.hidden) document.getElementById('titolo-volta').focus({ preventScroll: true }); });
+
+async function riapriProgetto(p) {
+  const d = p.dati;
+  // Le foto si ritrovano per nome e misura del file
+  const idDi = [];
+  const mancanti = [];
+  for (const s of d.foto) {
+    let trovata = null;
+    for (const f of cielo.foto.filter((x) => x.nome === s.nome)) {
+      let misura = null;
+      try { misura = (await f.voce.getFile()).size; } catch { /* non si apre */ }
+      if (s.misura == null || misura === s.misura) { trovata = f; break; }
+    }
+    idDi.push(trovata ? trovata.id : null);
+    if (!trovata) mancanti.push(s.nome.replace(/\.[^.]+$/, ''));
+  }
+  const ids = (elenco) => (elenco || []).map((i) => idDi[i]).filter((id) => id != null);
+  if (ids(d.foto.map((_, i) => i)).length < 2) {
+    annuncia('Le foto di questo progetto non sono più nella cartella: comincio da capo.');
+    testataConto.textContent += ' Le foto del progetto non ci sono più.';
+    return;
+  }
+  // I nomi delle costellazioni
+  for (const c of cielo.costellazioni) {
+    const chiave = c.foto.map((f) => f.nome).sort().join('|');
+    const salvato = (d.nomi || []).find((x) => x.foto.join('|') === chiave);
+    if (salvato) c.nome = salvato.nome;
+  }
+  // Le braci, la protagonista, ciò che l'occhio ha visto
+  const scelte = ids(d.foto.map((_, i) => i));
+  cielo.scelte = new Set(scelte);
+  const accese = new Set(ids(d.accese));
+  cenere.cartella = cielo.nomeCartella + cielo.foto.length;
+  cenere.spente = new Set(scelte.filter((id) => !accese.has(id)));
+  cenere.toccate = new Set(ids(d.toccate));
+  cenere.giudicate = new Set(ids(d.giudicate));
+  cenere.protagonista = d.protagonista != null ? idDi[d.protagonista] ?? null : null;
+  await Promise.all(d.foto.map(async (_, i) => {
+    const f = cielo.foto.find((x) => x.id === idDi[i]);
+    if (f && d.sguardi?.[i]) occhio.sguardi.set(await chiaveDi(f), d.sguardi[i]);
+  }));
+  // Lo stile e le opzioni
+  fiamma.stile = STILI.includes(d.stile) ? d.stile : 'morbido';
+  for (const r of document.querySelectorAll('input[name="stile"]')) r.checked = r.value === fiamma.stile;
+  fiamma.accordo = !!d.accordo;
+  tastoAccordo.setAttribute('aria-pressed', String(fiamma.accordo));
+  fiamma.opzioni = { ...fiamma.opzioni, ...(d.opzioni || {}) };
+  mostraOpzioni();
+  // Il collage: lo stesso, con i numeri delle foto di oggi
+  let collage = null;
+  if (d.collage?.tessere?.every((t) => idDi[t.id] != null)) {
+    collage = {
+      seme: d.collage.seme, costo: d.collage.costo,
+      tessere: d.collage.tessere.map((t) => ({
+        ...t, id: idDi[t.id],
+        motivi: { ...t.motivi, vicine: (t.motivi?.vicine || []).filter((v) => idDi[v.id] != null).map((v) => ({ ...v, id: idDi[v.id] })) },
+      })),
+    };
+  } else if (d.collage) collage = { seme: d.collage.seme, tessere: [] };
+  fiamma.collage = null;
+  fiamma.ripresa = { collage, mancanti, nome: p.nome };
+  progetto.file = typeof p.voce.createWritable === 'function' ? p.voce : null;
+  progetto.nome = p.nome;
+  progetto.firma = null;
+  // Si rifà il cammino: il cielo, la cenere, la fiamma. L'occhio ricorda, quindi è veloce.
+  disponiFirmamento();
+  aggiornaScelta(false);
+  faiCadere();
+  const motivi = new Map((d.spenteDallOcchio || []).map(([i, m]) => [idDi[i], m]));
+  for (const b of cenere.braci) if (!b.accesa && motivi.has(b.foto.id)) b.spentaDallOcchio = motivi.get(b.foto.id);
+  // La fiamma si accende quando l'occhio ha concluso e dato i ruoli: è lui a chiamarla
+  fiamma.inAttesa = true;
+  misuraAvviso.textContent = 'Aspetto che l\'occhio finisca di guardare le braci, poi riapro il collage.';
+}
+
+// Chiamata dalla fiamma quando il collage del progetto è di nuovo sul foglio
+function progettoRiaperto(ripresa, n, nomeProtagonista) {
+  const nome = ripresa.nome.replace(FILE_PROGETTO, '');
+  let frase = `Ho riaperto il progetto «${nome}»: ${n} foto, la protagonista è «${nomeProtagonista}».`;
+  if (ripresa.mancanti.length) {
+    const quali = ripresa.mancanti.map((m) => `«${m}»`);
+    frase += ripresa.mancanti.length === 1
+      ? ` Manca una foto, ${quali[0]}: ho ricomposto il collage senza di lei.`
+      : ` Mancano ${ripresa.mancanti.length} foto, ${elenca(quali)}: ho ricomposto il collage senza di loro.`;
+  } else if (ripresa.ricomposto) frase += ' Ho dovuto ricomporre il collage.';
+  fiammaStato.textContent = frase;
+  annuncia(frase);
+  foglio.dataset.fenice = 'riaperto';
+  foglio.dataset.riaperto = ripresa.ricomposto ? 'ricomposto' : 'uguale';
+  progetto.firma = ripresa.mancanti.length || ripresa.ricomposto ? null : firmaProgetto();
+}
 
 })();
 </script>

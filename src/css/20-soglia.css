@@ -35,8 +35,13 @@
 }
 .scheda::backdrop { background: rgba(10, 7, 6, .7); }
 .scheda h2 { margin: 0; font-size: 1.8rem; }
+.scheda h2:focus { outline: none; }
 .scheda h3 { margin: 1.2rem 0 .2rem; font-size: 1.2rem; color: var(--oro); }
 .scheda p { margin: 0; }
+.scheda-elenco { margin: .3rem 0 0; padding-left: 1.3rem; }
+.scheda-elenco li { margin: .25rem 0; }
+.scheda-elenco strong { font-weight: 500; color: var(--pergamena); }
+.scheda kbd { padding: 0 .35rem; border: 1px solid rgba(255, 198, 90, .5); border-radius: 5px; font: inherit; font-size: .9em; }
 .scheda-versione { color: var(--cenere); }
 .scheda form { margin-top: 1.4rem; text-align: right; }
 .percorso { font-family: ui-monospace, monospace; font-size: .95em; }

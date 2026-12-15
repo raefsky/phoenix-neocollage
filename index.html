@@ -77,8 +77,13 @@ button { font: inherit; color: inherit; }
 }
 .scheda::backdrop { background: rgba(10, 7, 6, .7); }
 .scheda h2 { margin: 0; font-size: 1.8rem; }
+.scheda h2:focus { outline: none; }
 .scheda h3 { margin: 1.2rem 0 .2rem; font-size: 1.2rem; color: var(--oro); }
 .scheda p { margin: 0; }
+.scheda-elenco { margin: .3rem 0 0; padding-left: 1.3rem; }
+.scheda-elenco li { margin: .25rem 0; }
+.scheda-elenco strong { font-weight: 500; color: var(--pergamena); }
+.scheda kbd { padding: 0 .35rem; border: 1px solid rgba(255, 198, 90, .5); border-radius: 5px; font: inherit; font-size: .9em; }
 .scheda-versione { color: var(--cenere); }
 .scheda form { margin-top: 1.4rem; text-align: right; }
 .percorso { font-family: ui-monospace, monospace; font-size: .95em; }
@@ -385,10 +390,6 @@ button { font: inherit; color: inherit; }
 #op-sfondo:disabled label { opacity: .55; cursor: default; }
 .opzione-avviso { margin-top: .7rem; padding: .6rem .75rem; border: 1px solid rgba(255, 106, 42, .7); border-radius: 10px; background: #27150e; }
 .opzione-avviso p { margin: 0 0 .5rem; font-size: .92rem; line-height: 1.4; }
-@media (max-width: 760px) {
-  .tavolo { flex-direction: column; }
-  .opzioni { width: auto; max-height: 48%; border-left: 0; border-top: 1px solid rgba(255, 198, 90, .25); }
-}
 
 /* Il progetto (tappa 11): la scheda che propone di riaprirlo */
 .scheda .progetti { list-style: none; margin: 1.1rem 0; padding: 0; display: grid; gap: .8rem; }
@@ -414,6 +415,16 @@ button { font: inherit; color: inherit; }
 .esporta-gruppo label { display: inline-flex; align-items: center; gap: .35rem; }
 .esporta-gruppo:disabled, .esporta-gruppo label:has(input:disabled) { opacity: .6; }
 .esporta-gruppo select { font: inherit; }
+
+/* Finestre piccole, o ingrandite: la pagina scorre, e le braci e il foglio tengono il loro spazio */
+@media (max-width: 760px), (max-height: 620px) {
+  .cenere, .fiamma { overflow-y: auto; padding-bottom: 4.5rem; } /* l'ultima riga non resta sotto «Informazioni» */
+  .cenere > :not(.carbone), .fiamma > :not(.nuvola) { flex: none; }
+  .focolare { height: max(16rem, 70vh); }
+  .tavolo { flex-direction: column; }
+  .tavolo > .banco { flex: none; height: max(16rem, 72vh); }
+  .opzioni { width: auto; max-height: none; overflow: visible; border-left: 0; border-top: 1px solid rgba(255, 198, 90, .25); }
+}
 </style>
 </head>
 <body>
@@ -608,12 +619,30 @@ button { font: inherit; color: inherit; }
 </dialog>
 
 <dialog class="scheda" id="scheda-info" aria-labelledby="titolo-info">
-  <h2 id="titolo-info">Phoenix NeoCollage</h2>
-  <p class="scheda-versione">Versione 0.12.0</p>
+  <h2 id="titolo-info" tabindex="-1">Phoenix NeoCollage</h2>
+  <p class="scheda-versione">Versione 1.0.0</p>
+  <h3>Come si usa</h3>
+  <ol class="scheda-elenco">
+    <li><strong>Il cielo.</strong> Apri la cartella delle tue foto: diventano stelle, raccolte in costellazioni. Scegli una costellazione, oppure le stelle una per una.</li>
+    <li><strong>La cenere.</strong> Le foto scelte diventano braci. Spegni quelle che non vuoi. La più grande sarà la protagonista.</li>
+    <li><strong>La fiamma.</strong> Dalla fiamma nasce il collage. Scegli lo stile e le opzioni. «Un'altra fiamma» ne prova un altro.</li>
+    <li><strong>Salva ed esporta.</strong> «Salva il progetto» ti fa ritrovare lo stesso collage. «Salva portatile» lo porta su un altro computer. «Esporta» crea i file JPEG, PNG e PDF.</li>
+  </ol>
+  <h3>I tasti</h3>
+  <ul class="scheda-elenco">
+    <li><kbd>Tab</kbd>: passa al comando dopo. <kbd>Maiusc</kbd> + <kbd>Tab</kbd>: torna a quello prima.</li>
+    <li><kbd>Invio</kbd> o <kbd>Spazio</kbd>: preme il tasto, sceglie la stella o la brace.</li>
+    <li>Le frecce, <kbd>Inizio</kbd> e <kbd>Fine</kbd>: ti spostano tra le stelle, le braci e le foto del collage.</li>
+    <li><kbd>P</kbd>: fa protagonista la brace su cui ti trovi.</li>
+    <li><kbd>Ctrl</kbd> + <kbd>S</kbd>: salva il progetto.</li>
+    <li><kbd>Esc</kbd>: chiude una scheda o un riquadro.</li>
+  </ul>
   <h3>Le tue foto</h3>
   <p>Le foto restano sul tuo computer. L'app non le invia a nessuno: non c'è un server e non serve un account. Le foto originali non si toccano mai.</p>
   <h3>Licenza</h3>
   <p>Phoenix NeoCollage si può usare, studiare e modificare liberamente, ma non per guadagnarci: vale la licenza PolyForm Noncommercial 1.0.0. Il nome e il logo restano dell'autore. Chi cambia l'app e la distribuisce deve darle un altro nome e un altro logo.</p>
+  <h3>L'occhio</h3>
+  <p>Per guardare le foto l'app usa tre piccoli modelli di intelligenza artificiale, che lavorano sul tuo computer. YuNet trova i volti: licenza MIT. EfficientNet-Lite0 dice che cosa mostra una foto, ed EfficientDet-Lite0 trova persone, animali e oggetti: licenza Apache 2.0. I testi delle licenze sono nella cartella <span class="percorso">modelli/licenze</span>.</p>
   <h3>Caratteri</h3>
   <p>Marcellus e Jost, con la licenza SIL Open Font License 1.1. I testi delle licenze sono nella cartella <span class="percorso">caratteri/licenze</span>.</p>
   <form method="dialog"><button class="tasto" id="cmd-chiudi-info">Chiudi</button></form>
@@ -717,9 +746,14 @@ window.addEventListener('resize', () => disegnaCielo(performance.now()));
 menoMovimento.addEventListener('change', () => { if (!cieloInMoto) requestAnimationFrame(animaCielo); });
 
 // ---- 30-informazioni.js
-// La scheda delle informazioni: versione, le tue foto, licenza, caratteri.
+// La scheda delle informazioni: versione, come si usa, i tasti, le tue foto, la licenza, i modelli, i caratteri.
 const schedaInfo = document.getElementById('scheda-info');
-document.getElementById('cmd-info').addEventListener('click', () => schedaInfo.showModal());
+// si apre dall'inizio: il fuoco va sul titolo, non sul tasto «Chiudi» in fondo
+document.getElementById('cmd-info').addEventListener('click', () => {
+  schedaInfo.showModal();
+  schedaInfo.scrollTop = 0;
+  document.getElementById('titolo-info').focus();
+});
 
 // ---- 40-exif.js
 // La data di scatto, letta dal blocco EXIF che le fotocamere scrivono dentro i JPEG.
@@ -4230,7 +4264,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && volo.att
 // I salvataggi dopo il primo aggiornano lo stesso file. Dove il browser non sa scrivere nelle
 // cartelle, il file si scarica. Aprendo una cartella con un progetto, l'app chiede se riaprirlo.
 const FORMATO_PROGETTO = 1;
-const VERSIONE_APP = '0.12.0';
+const VERSIONE_APP = '1.0.0';
 const progetto = { file: null, nome: '', firma: null, salvando: false, portatile: false, inAttesa: null };
 const schedaProgetti = document.getElementById('scheda-progetti');
 const elencoProgetti = document.getElementById('elenco-progetti');

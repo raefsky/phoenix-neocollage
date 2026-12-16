@@ -87,6 +87,7 @@ button { font: inherit; color: inherit; }
 .scheda-versione { color: var(--cenere); }
 .scheda form { margin-top: 1.4rem; text-align: right; }
 .percorso { font-family: ui-monospace, monospace; font-size: .95em; }
+#cmd-scegli-foto { margin-top: .9rem; }
 
 .solo-lettori { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 [hidden] { display: none !important; }
@@ -342,7 +343,7 @@ button { font: inherit; color: inherit; }
 }
 .nuvola strong { font-weight: 500; color: var(--oro); }
 .fiamma-piede { justify-content: flex-end; }
-.fiamma-stato { flex: 1 1 22rem; margin: 0; color: var(--cenere); font-size: .95rem; }
+.fiamma-stato { flex: 1 1 22rem; margin: 0; color: var(--cenere); font-size: .95rem; line-height: 1.4; min-height: 4.2em; } /* tre righe sempre: se la frase cambia, il foglio non si muove */
 .interruttore::before {
   content: ''; display: inline-block; width: .8rem; height: .8rem; margin-right: .5rem; vertical-align: -.05rem;
   border: 1.5px solid var(--oro); border-radius: 50%;
@@ -438,6 +439,7 @@ button { font: inherit; color: inherit; }
   <button type="button" class="tasto-grande" id="cmd-apri">Apri una cartella</button>
   <button type="button" class="tasto" id="cmd-apri-progetto">Apri un progetto</button>
   <p class="soglia-nota" id="soglia-nota" aria-live="polite">Le foto restano sul tuo computer.</p>
+  <button type="button" class="tasto" id="cmd-scegli-foto" hidden>Scegli le foto</button>
 </main>
 
 <section class="volta" id="volta" hidden aria-labelledby="titolo-volta">
@@ -620,7 +622,7 @@ button { font: inherit; color: inherit; }
 
 <dialog class="scheda" id="scheda-info" aria-labelledby="titolo-info">
   <h2 id="titolo-info" tabindex="-1">Phoenix NeoCollage</h2>
-  <p class="scheda-versione">Versione 1.0.0</p>
+  <p class="scheda-versione">Versione 1.0.1</p>
   <h3>Come si usa</h3>
   <ol class="scheda-elenco">
     <li><strong>Il cielo.</strong> Apri la cartella delle tue foto: diventano stelle, raccolte in costellazioni. Scegli una costellazione, oppure le stelle una per una.</li>
@@ -1065,7 +1067,8 @@ function descriviSguardo(r, giudizio, nomeDi, giaDetto = null) {
 // Aprire una cartella e guardare le sue foto: misura, data di scatto, una miniatura e il colore medio.
 // Si leggono solo le foto che stanno nella cartella, non quelle delle cartelle interne.
 // Le foto non si modificano mai e non lasciano il computer.
-const FORMATI_FOTO = /\.(jpe?g|png|webp|avif|gif)$/i;
+const FORMATI_FOTO = /\.(jpe?g|jpe|jfif|png|webp|avif|gif)$/i;
+const FORMATI_JPEG = /\.(jpe?g|jpe|jfif)$/i;
 const FILE_PROGETTO = /\.phoenix$/i;
 const LATO_MINIATURA = 360;
 
@@ -1073,12 +1076,15 @@ async function scegliCartella() {
   if (window.showDirectoryPicker) {
     try {
       const cartella = await window.showDirectoryPicker({ id: 'phoenix-foto', mode: 'read' });
-      const file = [], progetti = [];
+      const file = [], progetti = [], altri = [];
+      let cartelle = 0;
       for await (const voce of cartella.values()) {
-        if (voce.kind === 'file' && FORMATI_FOTO.test(voce.name)) file.push(voce);
-        else if (voce.kind === 'file' && FILE_PROGETTO.test(voce.name)) progetti.push(voce);
+        if (voce.kind !== 'file') cartelle++;
+        else if (FORMATI_FOTO.test(voce.name)) file.push(voce);
+        else if (FILE_PROGETTO.test(voce.name)) progetti.push(voce);
+        else altri.push(voce.name);
       }
-      return { nome: cartella.name, file, progetti, cartella };
+      return { nome: cartella.name, file, progetti, cartella, altri, cartelle };
     } catch (e) {
       if (e.name === 'AbortError') return null;
       throw e;
@@ -1093,8 +1099,12 @@ async function scegliCartella() {
       if (!tutti.length) { ok(null); return; }
       const nome = tutti[0].webkitRelativePath.split('/')[0];
       const qui = tutti.filter((f) => f.webkitRelativePath.split('/').length === 2);
+      const interne = new Set(tutti.filter((f) => f.webkitRelativePath.split('/').length > 2).map((f) => f.webkitRelativePath.split('/')[1]));
       const voce = (f) => ({ name: f.name, getFile: async () => f });
-      ok({ nome, file: qui.filter((f) => FORMATI_FOTO.test(f.name)).map(voce), progetti: qui.filter((f) => FILE_PROGETTO.test(f.name)).map(voce), cartella: null });
+      ok({
+        nome, file: qui.filter((f) => FORMATI_FOTO.test(f.name)).map(voce), progetti: qui.filter((f) => FILE_PROGETTO.test(f.name)).map(voce), cartella: null,
+        altri: qui.filter((f) => !FORMATI_FOTO.test(f.name) && !FILE_PROGETTO.test(f.name)).map((f) => f.name), cartelle: interne.size,
+      });
     });
     scelta.addEventListener('cancel', () => ok(null));
     scelta.click();
@@ -1122,7 +1132,7 @@ async function guardaFoto(voce, indice) {
   const [r, v, b] = gp.getImageData(0, 0, 1, 1).data;
   const miniatura = await new Promise((ok) => tela.toBlob(ok, 'image/jpeg', 0.85));
   let scatto = null;
-  if (/\.jpe?g$/i.test(file.name)) scatto = leggiDataScatto(await file.slice(0, 256 * 1024).arrayBuffer());
+  if (FORMATI_JPEG.test(file.name)) scatto = leggiDataScatto(await file.slice(0, 256 * 1024).arrayBuffer());
   return {
     id: indice,
     nome: file.name,
@@ -1159,6 +1169,39 @@ async function guardaTutte(voci, suAvanzamento) {
   await Promise.all([lavora(), lavora(), lavora(), lavora()]);
   foto.sort((a, b) => a.data - b.data || a.nome.localeCompare(b.nome, 'it', { numeric: true }));
   return { foto, scartati };
+}
+
+// «Scegli le foto»: la seconda strada, con la finestra normale per i file. Si scelgono le foto, non la cartella.
+function scegliFotoSciolte() {
+  return new Promise((ok) => {
+    const scelta = document.createElement('input');
+    scelta.type = 'file'; scelta.multiple = true;
+    scelta.accept = 'image/*,.jpg,.jpeg,.jpe,.jfif,.png,.webp,.avif,.gif';
+    scelta.addEventListener('change', () => {
+      const tutti = [...scelta.files];
+      if (!tutti.length) { ok(null); return; }
+      const voce = (f) => ({ name: f.name, getFile: async () => f });
+      const foto = tutti.filter((f) => FORMATI_FOTO.test(f.name) || /^image\/(jpeg|png|webp|avif|gif)$/.test(f.type));
+      ok({ nome: '', sciolte: true, file: foto.map(voce), progetti: [], cartella: null, altri: tutti.filter((f) => !foto.includes(f)).map((f) => f.name), cartelle: 0 });
+    });
+    scelta.addEventListener('cancel', () => ok(null));
+    scelta.click();
+  });
+}
+
+// Che cosa c'è in una cartella senza foto: lo si dice con parole semplici, perché si capisca che cosa fare
+function fraseSenzaFoto(scelta) {
+  const dove = scelta.sciolte ? 'Tra i file scelti' : `Nella cartella «${scelta.nome}»`;
+  const altri = scelta.altri || [], cartelle = scelta.cartelle || 0;
+  if (!altri.length && !cartelle) return scelta.sciolte ? 'Non hai scelto nessuna foto.' : `Per il browser la cartella «${scelta.nome}» è vuota. Prova con «Scegli le foto», qui sotto: si scelgono le foto una per una, o tutte con Ctrl+A.`;
+  const parti = [];
+  if (altri.length) {
+    const fini = [...new Set(altri.map((n) => (/\.[^.]+$/.exec(n)?.[0] || 'senza estensione').toLowerCase()))].slice(0, 4);
+    const heic = fini.some((f) => f === '.heic' || f === '.heif');
+    parti.push(`${altri.length === 1 ? 'c\'è un file' : `ci sono ${altri.length} file`} che non so leggere (${fini.join(', ')})${heic ? ': le foto HEIC del telefono vanno prima salvate in JPEG' : ''}`);
+  }
+  if (cartelle) parti.push(cartelle === 1 ? 'c\'è una cartella interna: se le foto stanno lì, apri quella' : `ci sono ${cartelle} cartelle interne: se le foto stanno lì, apri una di quelle`);
+  return `${dove} non ho trovato foto: ${parti.join('; ')}.`;
 }
 
 // ---- 55-pulizia.js
@@ -1584,6 +1627,12 @@ const cielo = { costellazioni: [], foto: [], scelte: new Set(), nomeCartella: ''
 const annuncia = (testo) => { annuncio.textContent = ''; setTimeout(() => { annuncio.textContent = testo; }, 30); };
 const foto1 = (n, una, tante) => (n === 1 ? una : tante.replace('#', n));
 
+const tastoFotoSciolte = document.getElementById('cmd-scegli-foto');
+tastoFotoSciolte.addEventListener('click', async () => {
+  const scelta = await scegliFotoSciolte();
+  if (scelta) await caricaCartella(scelta);
+});
+
 async function apriCartella() {
   let scelta;
   try {
@@ -1602,8 +1651,10 @@ async function apriCartella() {
 // Guarda le foto di una cartella scelta (o di un progetto portatile) e mostra il cielo.
 // Torna true se il cielo c'è.
 async function caricaCartella(scelta) {
+  tastoFotoSciolte.hidden = true;
   if (!scelta.file.length) {
-    mostraSoglia(`Nella cartella «${scelta.nome}» non ho trovato foto. Prova con un'altra.`);
+    mostraSoglia(fraseSenzaFoto(scelta));
+    tastoFotoSciolte.hidden = false;
     return false;
   }
   mostraSoglia(`Sto guardando le foto: 0 di ${scelta.file.length}.`);
@@ -1614,12 +1665,14 @@ async function caricaCartella(scelta) {
   });
   tasto.disabled = false;
   if (!foto.length) {
-    mostraSoglia(`Le foto della cartella «${scelta.nome}» non si aprono. Prova con un'altra.`);
+    mostraSoglia(scelta.sciolte ? 'Le foto che hai scelto non si aprono. Prova con altre.' : `Le foto della cartella «${scelta.nome}» non si aprono. Prova con un'altra, oppure con «Scegli le foto».`);
+    tastoFotoSciolte.hidden = false;
     return false;
   }
   for (const f of cielo.foto) URL.revokeObjectURL(f.miniatura);
   cielo.foto = foto;
   cielo.nomeCartella = scelta.nome;
+  cielo.sciolte = !!scelta.sciolte;
   cielo.cartella = scelta.cartella;
   cielo.costellazioni = raccogliCostellazioni(foto);
   cielo.scelte = new Set();
@@ -1642,7 +1695,9 @@ function mostraCielo(scartati) {
   soglia.hidden = true;
   volta.hidden = false;
   const n = cielo.foto.length, c = cielo.costellazioni.length;
-  let conto = `${foto1(n, 'Una foto', '# foto')} della cartella «${cielo.nomeCartella}», ${foto1(c, 'in una costellazione', 'in # costellazioni')}.`;
+  let conto = cielo.sciolte
+    ? `${foto1(n, 'Una foto scelta', '# foto scelte')}, ${foto1(c, 'in una costellazione', 'in # costellazioni')}.`
+    : `${foto1(n, 'Una foto', '# foto')} della cartella «${cielo.nomeCartella}», ${foto1(c, 'in una costellazione', 'in # costellazioni')}.`;
   if (scartati.length) conto += ` ${foto1(scartati.length, 'Un file non si apre e resta fuori', '# file non si aprono e restano fuori')}.`;
   testataConto.textContent = conto;
   disponiFirmamento();
@@ -3419,12 +3474,19 @@ function componiFiamma({ nuova = true } = {}) {
   preparaTessere();
   disegnaFoglio();
   const nome = nomeSenzaEstensione(protagonista.foto);
-  fiammaStato.textContent = `Il collage è pronto: ${accese.length} foto, la protagonista è «${nome}». Ogni fiamma è diversa: «Un'altra fiamma» ne prova un'altra.`;
   aggiornaQuante(tutte.length);
   if (ripresa) { progettoRiaperto(ripresa, accese.length, nome); return; }
-  if (!nuova) return;
+  const pronto = `Il collage è pronto: ${accese.length} foto, la protagonista è «${nome}». Ogni fiamma è diversa: «Un'altra fiamma» ne prova un'altra.`;
+  if (!nuova) { fraseAllaFine(pronto); return; }
+  // Chi chiede al computer meno movimento non vede la fenice: la prima volta lo si dice, con il rimedio
+  let nota = '';
+  if (effettiAccesi && menoMovimento.matches && !fiamma.notaMovimento) {
+    fiamma.notaMovimento = true;
+    nota = ' La fenice non vola perché il computer chiede meno movimento. Si cambia nelle impostazioni di accessibilità del computer, alla voce sulle animazioni.';
+  }
+  fraseAllaFine(`${pronto}${nota}`,
+    `Il collage è pronto: ${accese.length} foto. La protagonista è «${nome}».${nota}`);
   avviaFenice();
-  annuncia(`Il collage è pronto: ${accese.length} foto. La protagonista è «${nome}».`);
 }
 
 // ---- Le tessere: una per foto, sopra al disegno, per il mouse, la tastiera e i lettori di schermo
@@ -3529,7 +3591,34 @@ async function miniaturaDi(foto) {
 const fotoDellaBrace = (id) => fiamma.braci.find((b) => b.foto.id === id).foto;
 const celleDi = (tessere, Wp, Hp) => tessere.map((t) => ({ x0: Math.round(t.x * Wp), y0: Math.round(t.y * Hp), x1: Math.round((t.x + t.w) * Wp), y1: Math.round((t.y + t.h) * Hp) }));
 
+// ---- Mentre l'app legge le foto vere e le fonde, la frase lo dice: «pronto» arriva solo alla fine.
+// Se intanto qualcun altro scrive nella frase (un salvataggio, un'esportazione), la sua frase resta.
+const lavoro = { timer: 0, prima: null, scritto: '', frase: null, annuncio: '' };
+function inizioLavoro() {
+  clearTimeout(lavoro.timer);
+  if (lavoro.prima === null) lavoro.prima = fiammaStato.textContent;
+  foglio.dataset.lavora = 'si';
+  lavoro.timer = setTimeout(() => {
+    if (fiammaStato.textContent !== lavoro.prima && fiammaStato.textContent !== lavoro.scritto) return;
+    lavoro.scritto = fiamma.stile === 'morbido'
+      ? 'Sto fondendo le foto nel collage, leggendole a piena misura: con foto grandi ci vuole un po\'…'
+      : 'Sto appoggiando le foto sul foglio, leggendole a piena misura: con foto grandi ci vuole un po\'…';
+    fiammaStato.textContent = lavoro.scritto;
+  }, 400);
+}
+// La frase da dire quando il disegno in corso è finito
+function fraseAllaFine(frase, annuncio = '') { lavoro.frase = frase; lavoro.annuncio = annuncio; }
+function fineLavoro() {
+  clearTimeout(lavoro.timer);
+  const intatta = fiammaStato.textContent === lavoro.prima || fiammaStato.textContent === lavoro.scritto;
+  if (intatta) fiammaStato.textContent = lavoro.frase ?? lavoro.prima ?? '';
+  if (lavoro.annuncio) annuncia(lavoro.annuncio);
+  Object.assign(lavoro, { prima: null, scritto: '', frase: null, annuncio: '' });
+  delete foglio.dataset.lavora;
+}
+
 async function disegnaFoglio() {
+  inizioLavoro();
   const giro = ++fiamma.giro;
   const vivo = () => giro === fiamma.giro;
   const { w: W, h: H } = misuraFoglio();
@@ -3565,6 +3654,7 @@ async function disegnaFoglio() {
   foglio.dataset.ms = Math.round(performance.now() - inizio);
   foglio.dataset.pronto = giro;
   dopoIlDisegno();
+  fineLavoro();
 }
 
 // Lo stile morbido a una misura qualsiasi: lo schermo e l'esportazione usano lo stesso disegno.
@@ -3624,6 +3714,7 @@ async function disegnaSparse(vivo, g, Wp, Hp) {
   foglio.dataset.ms = Math.round(performance.now() - inizio);
   foglio.dataset.pronto = fiamma.giro;
   dopoIlDisegno();
+  fineLavoro();
 }
 
 // Il pittore di carta e istantanee, per una tela di misura qualsiasi
@@ -4264,7 +4355,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && volo.att
 // I salvataggi dopo il primo aggiornano lo stesso file. Dove il browser non sa scrivere nelle
 // cartelle, il file si scarica. Aprendo una cartella con un progetto, l'app chiede se riaprirlo.
 const FORMATO_PROGETTO = 1;
-const VERSIONE_APP = '1.0.0';
+const VERSIONE_APP = '1.0.1';
 const progetto = { file: null, nome: '', firma: null, salvando: false, portatile: false, inAttesa: null };
 const schedaProgetti = document.getElementById('scheda-progetti');
 const elencoProgetti = document.getElementById('elenco-progetti');
@@ -4547,8 +4638,7 @@ function progettoRiaperto(ripresa, n, nomeProtagonista) {
       ? ` Manca una foto, ${quali[0]}: ho ricomposto il collage senza di lei.`
       : ` Mancano ${ripresa.mancanti.length} foto, ${elenca(quali)}: ho ricomposto il collage senza di loro.`;
   } else if (ripresa.ricomposto) frase += ' Ho dovuto ricomporre il collage.';
-  fiammaStato.textContent = frase;
-  annuncia(frase);
+  fraseAllaFine(frase, frase);
   foglio.dataset.fenice = 'riaperto';
   foglio.dataset.riaperto = ripresa.ricomposto ? 'ricomposto' : 'uguale';
   progetto.firma = ripresa.mancanti.length || ripresa.ricomposto ? null : firmaProgetto();

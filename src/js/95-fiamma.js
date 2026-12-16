@@ -97,12 +97,19 @@ function componiFiamma({ nuova = true } = {}) {
   preparaTessere();
   disegnaFoglio();
   const nome = nomeSenzaEstensione(protagonista.foto);
-  fiammaStato.textContent = `Il collage è pronto: ${accese.length} foto, la protagonista è «${nome}». Ogni fiamma è diversa: «Un'altra fiamma» ne prova un'altra.`;
   aggiornaQuante(tutte.length);
   if (ripresa) { progettoRiaperto(ripresa, accese.length, nome); return; }
-  if (!nuova) return;
+  const pronto = `Il collage è pronto: ${accese.length} foto, la protagonista è «${nome}». Ogni fiamma è diversa: «Un'altra fiamma» ne prova un'altra.`;
+  if (!nuova) { fraseAllaFine(pronto); return; }
+  // Chi chiede al computer meno movimento non vede la fenice: la prima volta lo si dice, con il rimedio
+  let nota = '';
+  if (effettiAccesi && menoMovimento.matches && !fiamma.notaMovimento) {
+    fiamma.notaMovimento = true;
+    nota = ' La fenice non vola perché il computer chiede meno movimento. Si cambia nelle impostazioni di accessibilità del computer, alla voce sulle animazioni.';
+  }
+  fraseAllaFine(`${pronto}${nota}`,
+    `Il collage è pronto: ${accese.length} foto. La protagonista è «${nome}».${nota}`);
   avviaFenice();
-  annuncia(`Il collage è pronto: ${accese.length} foto. La protagonista è «${nome}».`);
 }
 
 // ---- Le tessere: una per foto, sopra al disegno, per il mouse, la tastiera e i lettori di schermo
@@ -207,7 +214,34 @@ async function miniaturaDi(foto) {
 const fotoDellaBrace = (id) => fiamma.braci.find((b) => b.foto.id === id).foto;
 const celleDi = (tessere, Wp, Hp) => tessere.map((t) => ({ x0: Math.round(t.x * Wp), y0: Math.round(t.y * Hp), x1: Math.round((t.x + t.w) * Wp), y1: Math.round((t.y + t.h) * Hp) }));
 
+// ---- Mentre l'app legge le foto vere e le fonde, la frase lo dice: «pronto» arriva solo alla fine.
+// Se intanto qualcun altro scrive nella frase (un salvataggio, un'esportazione), la sua frase resta.
+const lavoro = { timer: 0, prima: null, scritto: '', frase: null, annuncio: '' };
+function inizioLavoro() {
+  clearTimeout(lavoro.timer);
+  if (lavoro.prima === null) lavoro.prima = fiammaStato.textContent;
+  foglio.dataset.lavora = 'si';
+  lavoro.timer = setTimeout(() => {
+    if (fiammaStato.textContent !== lavoro.prima && fiammaStato.textContent !== lavoro.scritto) return;
+    lavoro.scritto = fiamma.stile === 'morbido'
+      ? 'Sto fondendo le foto nel collage, leggendole a piena misura: con foto grandi ci vuole un po\'…'
+      : 'Sto appoggiando le foto sul foglio, leggendole a piena misura: con foto grandi ci vuole un po\'…';
+    fiammaStato.textContent = lavoro.scritto;
+  }, 400);
+}
+// La frase da dire quando il disegno in corso è finito
+function fraseAllaFine(frase, annuncio = '') { lavoro.frase = frase; lavoro.annuncio = annuncio; }
+function fineLavoro() {
+  clearTimeout(lavoro.timer);
+  const intatta = fiammaStato.textContent === lavoro.prima || fiammaStato.textContent === lavoro.scritto;
+  if (intatta) fiammaStato.textContent = lavoro.frase ?? lavoro.prima ?? '';
+  if (lavoro.annuncio) annuncia(lavoro.annuncio);
+  Object.assign(lavoro, { prima: null, scritto: '', frase: null, annuncio: '' });
+  delete foglio.dataset.lavora;
+}
+
 async function disegnaFoglio() {
+  inizioLavoro();
   const giro = ++fiamma.giro;
   const vivo = () => giro === fiamma.giro;
   const { w: W, h: H } = misuraFoglio();
@@ -243,6 +277,7 @@ async function disegnaFoglio() {
   foglio.dataset.ms = Math.round(performance.now() - inizio);
   foglio.dataset.pronto = giro;
   dopoIlDisegno();
+  fineLavoro();
 }
 
 // Lo stile morbido a una misura qualsiasi: lo schermo e l'esportazione usano lo stesso disegno.
@@ -302,6 +337,7 @@ async function disegnaSparse(vivo, g, Wp, Hp) {
   foglio.dataset.ms = Math.round(performance.now() - inizio);
   foglio.dataset.pronto = fiamma.giro;
   dopoIlDisegno();
+  fineLavoro();
 }
 
 // Il pittore di carta e istantanee, per una tela di misura qualsiasi

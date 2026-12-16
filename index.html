@@ -114,7 +114,7 @@ button { font: inherit; color: inherit; }
 .testata-titolo:focus { outline: none; }
 .testata-conto { margin: 0; color: var(--cenere); flex: 1 1 18rem; }
 
-.firmamento { position: relative; flex: 1; overflow-y: auto; overflow-x: hidden; }
+.firmamento { position: relative; flex: 1; overflow-y: auto; overflow-x: hidden; user-select: none; }
 .firmamento-fondo { position: absolute; left: 0; width: 1px; height: 24px; }
 .costellazione { position: absolute; }
 .costellazione-linee { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
@@ -160,6 +160,12 @@ button { font: inherit; color: inherit; }
   border: 1.5px solid var(--oro);
 }
 .stella:focus-visible { outline-offset: 0; border-radius: 50%; }
+/* Il riquadro trascinato col mouse, e le stelle che ci stanno dentro */
+.riquadro-scelta {
+  position: absolute; z-index: 3; pointer-events: none;
+  border: 1.5px dashed var(--oro); border-radius: 6px; background: rgba(255, 198, 90, .08);
+}
+.stella.nel-riquadro::before { opacity: 1; box-shadow: 0 0 8px 3px var(--luce), 0 0 22px 7px rgba(255, 198, 90, .55); }
 @keyframes scintilla { from { filter: brightness(.82); } to { filter: brightness(1.12); } }
 
 .etichetta {
@@ -545,6 +551,13 @@ button { font: inherit; color: inherit; }
       <label><input type="radio" name="op-sfumatura" value="media"> Media</label>
       <label><input type="radio" name="op-sfumatura" value="stretta"> Stretta: le foto si toccano lungo una linea</label>
     </fieldset>
+    <fieldset class="opzione opzione-scelte" id="op-bordi">
+      <legend>Bordi</legend>
+      <p class="opzione-nota" id="op-bordi-nota" hidden>I bordi si vedono con la sfumatura larga o media.</p>
+      <label><input type="radio" name="op-bordi" value="calmi"> Calmi</label>
+      <label><input type="radio" name="op-bordi" value="mossi" checked> Mossi</label>
+      <label><input type="radio" name="op-bordi" value="capricciosi"> Capricciosi: curve grandi, ogni foto a modo suo</label>
+    </fieldset>
     <fieldset class="opzione opzione-scelte" id="op-sfondo">
       <legend>Sfondo</legend>
       <p class="opzione-nota" id="op-sfondo-nota">Lo sfondo si vede con carta e istantanee.</p>
@@ -629,10 +642,10 @@ button { font: inherit; color: inherit; }
 
 <dialog class="scheda" id="scheda-info" aria-labelledby="titolo-info">
   <h2 id="titolo-info" tabindex="-1">Phoenix NeoCollage</h2>
-  <p class="scheda-versione">Versione 1.1.0</p>
+  <p class="scheda-versione">Versione 1.2.0</p>
   <h3>Come si usa</h3>
   <ol class="scheda-elenco">
-    <li><strong>Il cielo.</strong> Apri la cartella delle tue foto: diventano stelle, raccolte in costellazioni. Scegli una costellazione, oppure le stelle una per una.</li>
+    <li><strong>Il cielo.</strong> Apri la cartella delle tue foto: diventano stelle, raccolte in costellazioni. Scegli una costellazione, oppure le stelle una per una. Col mouse puoi anche trascinare un riquadro sopra più stelle.</li>
     <li><strong>La cenere.</strong> Le foto scelte diventano braci. Spegni quelle che non vuoi. La più grande sarà la protagonista.</li>
     <li><strong>La fiamma.</strong> Dalla fiamma nasce il collage. Scegli lo stile e le opzioni. «Un'altra fiamma» ne prova un altro.</li>
     <li><strong>Salva ed esporta.</strong> «Salva il progetto» ti fa ritrovare lo stesso collage. «Salva portatile» lo porta su un altro computer. «Esporta» crea i file JPEG, PNG e PDF.</li>
@@ -648,10 +661,25 @@ button { font: inherit; color: inherit; }
   </ul>
   <h3>Le tue foto</h3>
   <p>Le foto restano sul tuo computer. L'app non le invia a nessuno: non c'è un server e non serve un account. Le foto originali non si toccano mai.</p>
+  <h3>Installare l'app</h3>
+  <p>Installata, l'app si apre dalla sua icona, in una finestra sua, e funziona anche senza internet.</p>
+  <ul class="scheda-elenco">
+    <li><strong>Edge e Chrome</strong>, su Windows e su Mac: a destra nella barra dell'indirizzo c'è un'icona per installare l'app. Se non la vedi, cerca «Installa» nel menu del browser, quello con i tre puntini.</li>
+    <li><strong>Safari</strong>, su Mac: menu File, poi «Aggiungi al Dock».</li>
+    <li><strong>Firefox</strong> non installa le app: l'app si usa nella pagina.</li>
+  </ul>
+  <h3>Togliere l'app</h3>
+  <ul class="scheda-elenco">
+    <li><strong>Edge e Chrome:</strong> apri l'app, poi il menu con i tre puntini in alto nella sua finestra, e scegli «Disinstalla». Su Windows si può anche da Impostazioni, poi App.</li>
+    <li><strong>Safari:</strong> togli l'icona dal Dock, poi cancella l'app dalla cartella Applicazioni della tua cartella utente.</li>
+    <li><strong>Per cancellare anche ciò che il browser tiene per l'app</strong> (i suoi file e i modelli dell'occhio): apri le impostazioni del sito, con l'icona a sinistra dell'indirizzo, e cancella i dati del sito.</li>
+  </ul>
+  <p>Le tue foto e i progetti «Phoenix» salvati nelle cartelle delle foto restano dove sono: l'app non li tocca.</p>
   <h3>Licenza</h3>
   <p>Phoenix NeoCollage si può usare, studiare e modificare liberamente, ma non per guadagnarci: vale la licenza PolyForm Noncommercial 1.0.0. Il nome e il logo restano dell'autore. Chi cambia l'app e la distribuisce deve darle un altro nome e un altro logo.</p>
   <h3>L'occhio</h3>
   <p>Per guardare le foto l'app usa tre piccoli modelli di intelligenza artificiale, che lavorano sul tuo computer. YuNet trova i volti: licenza MIT. EfficientNet-Lite0 dice che cosa mostra una foto, ed EfficientDet-Lite0 trova persone, animali e oggetti: licenza Apache 2.0. I testi delle licenze sono nella cartella <span class="percorso">modelli/licenze</span>.</p>
+  <p><strong>Dove stanno.</strong> I modelli sono file dell'app, nella cartella <span class="percorso">modelli</span>, circa 16 MB in tutto. Arrivano insieme alla pagina la prima volta che la apri. Poi il browser li tiene sul tuo computer, insieme al resto dell'app: per questo l'occhio funziona anche senza internet. L'app non scarica nient'altro, e non manda via niente. Se cancelli i dati del sito, o togli l'app, il browser cancella anche i modelli; tornano la prossima volta che apri la pagina.</p>
   <h3>Caratteri</h3>
   <p>Marcellus e Jost, con la licenza SIL Open Font License 1.1. I testi delle licenze sono nella cartella <span class="percorso">caratteri/licenze</span>.</p>
   <form method="dialog"><button class="tasto" id="cmd-chiudi-info">Chiudi</button></form>
@@ -1897,7 +1925,7 @@ function aggiornaScelta(annunciare = true) {
     g.classList.toggle('in-parte', prese > 0 && prese < c.foto.length);
   }
   const n = cielo.scelte.size;
-  sceltaTesto.textContent = n === 0 ? 'Scegli una costellazione, oppure le stelle una per una.'
+  sceltaTesto.textContent = n === 0 ? 'Scegli una costellazione, oppure le stelle una per una. Col mouse puoi anche trascinare un riquadro sopra più stelle.'
     : n === 1 ? 'Hai scelto una foto. Per un collage ne servono almeno due.'
     : `Hai scelto ${n} foto.`;
   togliScelta.hidden = n === 0;
@@ -1905,7 +1933,64 @@ function aggiornaScelta(annunciare = true) {
   if (annunciare) annuncia(sceltaTesto.textContent);
 }
 
+// ---- Col mouse, un riquadro trascinato sul cielo sceglie tutte le stelle che stanno dentro.
+// Se erano già tutte scelte, le toglie. Col dito il cielo scorre come sempre.
+const trascina = { inizio: null, riquadro: null, appena: false };
+firmamento.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 || e.pointerType === 'touch' || e.target.closest('.stella, button, input, a')) return;
+  trascina.inizio = { x: e.clientX, y: e.clientY, id: e.pointerId };
+});
+function stelleNelRiquadro(a, b) {
+  const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
+  return [...firmamento.querySelectorAll('.stella')].filter((s) => {
+    const r = s.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    return cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1;
+  });
+}
+firmamento.addEventListener('pointermove', (e) => {
+  const a = trascina.inizio;
+  if (!a || e.pointerId !== a.id) return;
+  if (!trascina.riquadro) {
+    if (Math.hypot(e.clientX - a.x, e.clientY - a.y) < 6) return;
+    firmamento.setPointerCapture(e.pointerId);
+    trascina.riquadro = document.createElement('div');
+    trascina.riquadro.className = 'riquadro-scelta';
+    trascina.riquadro.setAttribute('aria-hidden', 'true');
+    firmamento.append(trascina.riquadro);
+  }
+  const f = firmamento.getBoundingClientRect();
+  const x0 = Math.min(a.x, e.clientX), y0 = Math.min(a.y, e.clientY);
+  Object.assign(trascina.riquadro.style, {
+    left: `${x0 - f.left + firmamento.scrollLeft}px`, top: `${y0 - f.top + firmamento.scrollTop}px`,
+    width: `${Math.abs(e.clientX - a.x)}px`, height: `${Math.abs(e.clientY - a.y)}px`,
+  });
+  const dentro = new Set(stelleNelRiquadro(a, { x: e.clientX, y: e.clientY }));
+  for (const s of firmamento.querySelectorAll('.stella')) s.classList.toggle('nel-riquadro', dentro.has(s));
+});
+function fineRiquadro(e, valido) {
+  const a = trascina.inizio;
+  if (!a || e.pointerId !== a.id) return;
+  trascina.inizio = null;
+  if (!trascina.riquadro) return;
+  trascina.riquadro.remove();
+  trascina.riquadro = null;
+  for (const s of firmamento.querySelectorAll('.nel-riquadro')) s.classList.remove('nel-riquadro');
+  trascina.appena = true; // il clic che segue il trascinamento non conta
+  setTimeout(() => { trascina.appena = false; }, 0);
+  if (!valido) return;
+  const ids = stelleNelRiquadro(a, { x: e.clientX, y: e.clientY }).map((s) => Number(s.dataset.foto));
+  if (!ids.length) return;
+  const tutte = ids.every((id) => cielo.scelte.has(id));
+  for (const id of ids) { if (tutte) cielo.scelte.delete(id); else cielo.scelte.add(id); }
+  aggiornaScelta(false);
+  const n = cielo.scelte.size;
+  annuncia(`${tutte ? 'Tolte' : 'Scelte'} ${ids.length === 1 ? 'una stella' : `${ids.length} stelle`}. ${n === 1 ? 'Hai scelto una foto.' : `Hai scelto ${n} foto.`}`);
+}
+firmamento.addEventListener('pointerup', (e) => fineRiquadro(e, true));
+firmamento.addEventListener('pointercancel', (e) => fineRiquadro(e, false));
+
 firmamento.addEventListener('click', (e) => {
+  if (trascina.appena) return;
   const stella = e.target.closest('.stella');
   if (stella) {
     const id = Number(stella.dataset.foto);
@@ -3150,14 +3235,20 @@ function rumoreMorbido(seme, passo) {
   return (x, y) => 0.7 * strato(x, y, passo) + 0.3 * strato(x + 1000, y + 1000, passo / 2.6);
 }
 
-// Quanto è larga la fascia di una foto, e quanto la foto si spinge sotto le vicine
-function misureSfumatura(cella, W, H, sfumatura, ruolo) {
-  const banda = Math.max(2, Math.min(BANDE_SFUMATURA[sfumatura] * Math.min(W, H), 0.4 * (cella.x1 - cella.x0), 0.4 * (cella.y1 - cella.y0)));
+// I bordi (versione 1.2): calmi, mossi o capricciosi. mosso: quanto il confine si allontana dal taglio,
+// in bande; passo: quanto sono grandi le sue curve; varia: quanto cambia la larghezza da foto a foto e lungo il confine.
+const BORDI = { calmi: { mosso: 0, passo: 1.6, varia: 0 }, mossi: { mosso: 0.55, passo: 1.3, varia: 0 }, capricciosi: { mosso: 2.4, passo: 2.6, varia: 0.5 } };
+
+// Quanto è larga la fascia di una foto, e quanto la foto si spinge sotto le vicine.
+// caso: un numero fra 0 e 1, fisso per ogni foto del collage, che con i bordi capricciosi cambia la larghezza.
+function misureSfumatura(cella, W, H, sfumatura, ruolo, bordi = 'mossi', caso = 0.5) {
+  const b = BORDI[bordi] || BORDI.mossi;
+  const banda = Math.max(2, Math.min(BANDE_SFUMATURA[sfumatura] * Math.min(W, H) * (1 + b.varia * (2 * caso - 1)), 0.4 * (cella.x1 - cella.x0), 0.4 * (cella.y1 - cella.y0)));
   const spinta = (SPINTA_RUOLO[ruolo] || 0) * banda;
-  return { banda, spinta, margine: Math.ceil(banda * 1.6 + spinta) };
+  return { banda, spinta, mosso: b.mosso, varia: b.varia, passo: b.passo, margine: Math.ceil(banda * (1 + b.varia + Math.max(0.55, 0.6 * b.mosso)) * 1.05 + spinta) };
 }
 
-// tessere: [{ cella, E, img, parte, vera, banda, spinta, rumore }]; vera: dove c'è la foto. Si lavora una riga alla volta: poca memoria.
+// tessere: [{ cella, E, img, parte, vera, banda, spinta, rumore, mosso, varia, respiro }]; vera: dove c'è la foto. Si lavora una riga alla volta: poca memoria.
 function sfumaMorbido({ W, H, tessere }) {
   const out = new Uint8ClampedArray(W * H * 4);
   const acc = new Float32Array(W * 4);
@@ -3165,7 +3256,8 @@ function sfumaMorbido({ W, H, tessere }) {
   for (let y = 0; y < H; y++) {
     acc.fill(0);
     for (const T of tessere) {
-      const { E, cella: c, img, banda, spinta, rumore, parte } = T;
+      const { E, cella: c, img, banda, spinta, rumore, parte, respiro } = T;
+      const mosso = T.mosso ?? 0.55, varia = T.varia || 0;
       if (y < E.y0 || y >= E.y1) continue;
       const yc = y + 0.5;
       const oy = yc < c.y0 ? c.y0 - yc : yc > c.y1 ? yc - c.y1 : 0;
@@ -3180,7 +3272,8 @@ function sfumaMorbido({ W, H, tessere }) {
         if (ox || oy) d = -Math.hypot(ox, oy);
         else d = Math.min(dyIn, c.x0 > 0 ? xc - c.x0 : Infinity, c.x1 < W ? c.x1 - xc : Infinity);
         if (d > 3 * banda) d = 3 * banda;
-        let w = dolce((d + spinta + 0.55 * banda * rumore(x, y)) / (2 * banda) + 0.5);
+        const largo = respiro ? 1 + varia * respiro(x, y) : 1; // con i bordi capricciosi la fascia si allarga e si stringe
+        let w = dolce((d + spinta + mosso * banda * rumore(x, y)) / (2 * banda * largo) + 0.5);
         // vicino al limite dell'immagine allungata il peso va a zero senza gradini;
         // fuori dalla foto vera (dove la foto continua a specchio) pesa meno
         const bordo = Math.min(xc - E.x0, E.x1 - xc, yc - E.y0, E.y1 - yc);
@@ -3193,7 +3286,10 @@ function sfumaMorbido({ W, H, tessere }) {
         if (parte) {
           const ax = (parte.x1 - parte.x0) * 0.71 + 0.3 * banda, ay = (parte.y1 - parte.y0) * 0.71 + 0.3 * banda;
           const e = Math.hypot((xc - (parte.x0 + parte.x1) / 2) / ax, (yc - (parte.y0 + parte.y1) / 2) / ay);
-          if (e < 1) w *= 1 + 400 * dolce(((1 - e) * Math.min(ax, ay)) / banda) ** 2 * dolce(d / (0.5 * banda) + 1);
+          if (e < 1) {
+            const p = dolce(((1 - e) * Math.min(ax, ay)) / banda) ** 2 * dolce(d / (0.5 * banda) + 1);
+            w = Math.max(w, p) * (1 + 400 * p); // anche se il confine mosso la spingerebbe via, la parte importante resta
+          }
         }
         if (w <= 0) continue;
         const o = x * 4;
@@ -3221,7 +3317,7 @@ function sfumaMorbido({ W, H, tessere }) {
       const d = new Int16Array(s1 - s0);
       for (let t = 0; t < d.length; t++) {
         const [x, y] = verticale ? [c, s0 + t] : [s0 + t, c];
-        const sa = A.spinta + 0.55 * A.banda * A.rumore(x, y), sb = B.spinta + 0.55 * B.banda * B.rumore(x, y);
+        const sa = A.spinta + (A.mosso ?? 0.55) * A.banda * A.rumore(x, y), sb = B.spinta + (B.mosso ?? 0.55) * B.banda * B.rumore(x, y);
         d[t] = Math.max(-m, Math.min(m, Math.round((sa - sb) / 2)));
       }
       cuciture.push({ verticale, c, s0, s1, m, d });
@@ -3511,7 +3607,7 @@ const fiammaStato = document.getElementById('fiamma-stato');
 const fiamma = {
   collage: null, elementi: [], braci: [], immagini: new Map(), giro: 0, inAttesa: false, accordo: false, cuciture: [], stile: 'morbido', pezzi: [],
   // le opzioni (tappa 10): restano finché l'app è aperta
-  opzioni: { formato: '3:2', verticale: false, libera: [30, 20], dpi: 300, quante: 0, atmosfera: 'naturali', sfumatura: 'larga', sfondo: 'foto', colore: '#e8dfcf', ordine: 'libero' },
+  opzioni: { formato: '3:2', verticale: false, libera: [30, 20], dpi: 300, quante: 0, atmosfera: 'naturali', sfumatura: 'larga', bordi: 'mossi', sfondo: 'foto', colore: '#e8dfcf', ordine: 'libero' },
   stampa: [],
 };
 const proporzioneFoglio = () => proporzioneDi(fiamma.opzioni);
@@ -3789,7 +3885,8 @@ async function dipingiMorbido(Wp, Hp, immagine, vivo) {
   for (let i = 0; i < tessere.length; i++) {
     const t = tessere[i], c = celle[i], foto = fotoDellaBrace(t.id);
     const e = fiamma.elementi.find((x) => x.id === t.id);
-    const larga = sfumatura ? misureSfumatura(c, Wp, Hp, sfumatura, e.ruolo) : null;
+    const semeFoto = (fiamma.collage.seme ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0;
+    const larga = sfumatura ? misureSfumatura(c, Wp, Hp, sfumatura, e.ruolo, fiamma.opzioni.bordi, generatore(semeFoto)()) : null;
     const mt = larga ? larga.margine : margine;
     const mg = [c.x0 > 0 ? mt : 0, c.x1 < Wp ? mt : 0, c.y0 > 0 ? mt : 0, c.y1 < Hp ? mt : 0];
     const cw = c.x1 - c.x0, ch = c.y1 - c.y0;
@@ -3808,7 +3905,11 @@ async function dipingiMorbido(Wp, Hp, immagine, vivo) {
     const vera = { x0: E.x0 + ((x0 - es.x) / es.w) * ew, x1: E.x0 + ((x1 - es.x) / es.w) * ew, y0: E.y0 + ((y0 - es.y) / es.h) * eh, y1: E.y0 + ((y1 - es.y) / es.h) * eh };
     const n = f.nucleo, p = e.parte;
     pezzi.push({
-      ...(larga ? { vera, banda: larga.banda, spinta: larga.spinta, rumore: rumoreMorbido((fiamma.collage.seme ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0, larga.banda * 1.3) } : {}),
+      ...(larga ? {
+        vera, banda: larga.banda, spinta: larga.spinta, mosso: larga.mosso, varia: larga.varia,
+        rumore: rumoreMorbido(semeFoto, larga.banda * larga.passo),
+        respiro: larga.varia ? rumoreMorbido(semeFoto ^ 0x51ed, larga.banda * 3) : null,
+      } : {}),
       cella: c, E, img: gg.getImageData(0, 0, ew, eh),
       parte: p ? {
         x0: Math.floor(c.x0 + ((p.x - n.x) / n.w) * cw), x1: Math.ceil(c.x0 + ((p.x + p.w - n.x) / n.w) * cw),
@@ -4018,7 +4119,7 @@ new ResizeObserver(() => {
 }).observe(banco);
 
 // ---- 96-opzioni.js
-// Le opzioni (tappa 10): formato, quante foto, atmosfera, sfumatura (versione 1.1), sfondo, ordine.
+// Le opzioni (tappa 10): formato, quante foto, atmosfera, sfumatura (versione 1.1), bordi (versione 1.2), sfondo, ordine.
 // Un pannello accanto al foglio. Ogni cambiamento ridisegna subito il collage, senza la fenice.
 // L'app ricorda le scelte finché resta aperta; il progetto «Phoenix» le salverà (tappa 11).
 const pannelloOpzioni = document.getElementById('opzioni');
@@ -4063,6 +4164,9 @@ function mostraSfondo() {
   document.getElementById('op-sfondo-nota').hidden = !morbido;
   document.getElementById('op-sfumatura').disabled = !morbido;
   document.getElementById('op-sfumatura-nota').hidden = morbido;
+  const bordi = morbido && fiamma.opzioni.sfumatura !== 'stretta';
+  document.getElementById('op-bordi').disabled = !bordi;
+  document.getElementById('op-bordi-nota').hidden = bordi;
 }
 
 // Cambiare il formato, il numero di foto o l'ordine ricompone il collage con lo stesso seme
@@ -4126,7 +4230,17 @@ for (const r of document.querySelectorAll('input[name="op-sfumatura"]')) {
   r.addEventListener('change', () => {
     if (!r.checked) return;
     fiamma.opzioni.sfumatura = r.value;
+    mostraSfondo();
     annuncia(nomiSfumatura[r.value]);
+    if (fiamma.collage) disegnaFoglio();
+  });
+}
+const nomiBordi = { calmi: 'Bordi calmi.', mossi: 'Bordi mossi.', capricciosi: 'Bordi capricciosi: curve grandi, ogni foto a modo suo.' };
+for (const r of document.querySelectorAll('input[name="op-bordi"]')) {
+  r.addEventListener('change', () => {
+    if (!r.checked) return;
+    fiamma.opzioni.bordi = r.value;
+    annuncia(nomiBordi[r.value]);
     if (fiamma.collage) disegnaFoglio();
   });
 }
@@ -4229,6 +4343,7 @@ function mostraOpzioni() {
   for (const r of document.querySelectorAll('input[name="op-sfondo"]')) r.checked = r.value === o.sfondo;
   for (const r of document.querySelectorAll('input[name="op-ordine"]')) r.checked = r.value === o.ordine;
   for (const r of document.querySelectorAll('input[name="op-sfumatura"]')) r.checked = r.value === o.sfumatura;
+  for (const r of document.querySelectorAll('input[name="op-bordi"]')) r.checked = r.value === o.bordi;
 }
 
 mostraOpzioni();
@@ -4514,7 +4629,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && volo.att
 // I salvataggi dopo il primo aggiornano lo stesso file. Dove il browser non sa scrivere nelle
 // cartelle, il file si scarica. Aprendo una cartella con un progetto, l'app chiede se riaprirlo.
 const FORMATO_PROGETTO = 1;
-const VERSIONE_APP = '1.1.0';
+const VERSIONE_APP = '1.2.0';
 const progetto = { file: null, nome: '', firma: null, salvando: false, portatile: false, inAttesa: null };
 const schedaProgetti = document.getElementById('scheda-progetti');
 const elencoProgetti = document.getElementById('elenco-progetti');
@@ -4758,7 +4873,7 @@ async function riapriProgetto(p) {
   fiamma.accordo = !!d.accordo;
   tastoAccordo.setAttribute('aria-pressed', String(fiamma.accordo));
   // i progetti fatti prima della versione 1.1 restano com'erano: sfumatura stretta
-  fiamma.opzioni = { ...fiamma.opzioni, sfumatura: 'stretta', ...(d.opzioni || {}) };
+  fiamma.opzioni = { ...fiamma.opzioni, sfumatura: 'stretta', bordi: 'mossi', ...(d.opzioni || {}) };
   mostraOpzioni();
   // Il collage: lo stesso, con i numeri delle foto di oggi
   let collage = null;

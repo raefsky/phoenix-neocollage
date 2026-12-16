@@ -207,6 +207,39 @@ const sovrapposte = await pagina.evaluate(() => {
 });
 controlla(sovrapposte === 0, 'nessuna stella sta sopra un\'altra');
 
+// 6b. Col mouse, un riquadro trascinato sul cielo sceglie le stelle che ci stanno dentro (versione 1.2)
+const zona = await pagina.evaluate(() => {
+  const g = [...document.querySelectorAll('.costellazione')].find((x) => x.querySelectorAll('.stella').length === 13);
+  g.scrollIntoView({ block: 'center' });
+  const r = [...g.querySelectorAll('.stella')].map((s) => s.getBoundingClientRect());
+  const x0 = Math.min(...r.map((q) => q.left)) - 6, y0 = Math.min(...r.map((q) => q.top)) - 6;
+  const x1 = Math.max(...r.map((q) => q.right)) + 6, y1 = Math.max(...r.map((q) => q.bottom)) + 6;
+  // un punto di partenza sul cielo vuoto, vicino all'angolo in alto a sinistra
+  let sx = x0, sy = y0;
+  for (let k = 0; k < 40; k++) { const e = document.elementFromPoint(sx, sy); if (e && e.closest('#firmamento') && !e.closest('.stella, button, input')) break; sx -= 3; sy -= 3; }
+  const dentro = [...document.querySelectorAll('.stella')].filter((s) => { const q = s.getBoundingClientRect(), cx = q.left + q.width / 2, cy = q.top + q.height / 2; return cx >= sx && cx <= x1 && cy >= sy && cy <= y1; }).length;
+  return { sx, sy, x1, y1, dentro };
+});
+const trascinaRiquadro = async () => {
+  await pagina.mouse.move(zona.sx, zona.sy);
+  await pagina.mouse.down();
+  for (let k = 1; k <= 8; k++) await pagina.mouse.move(zona.sx + ((zona.x1 - zona.sx) * k) / 8, zona.sy + ((zona.y1 - zona.sy) * k) / 8);
+  const visto = await pagina.evaluate(() => ({ riquadro: !!document.querySelector('.riquadro-scelta'), accese: document.querySelectorAll('.stella.nel-riquadro').length }));
+  await pagina.mouse.up();
+  return visto;
+};
+let visto = await trascinaRiquadro();
+controlla(visto.riquadro && visto.accese === zona.dentro, 'trascinando, si vede il riquadro e si accendono le stelle che ci stanno dentro', `${visto.accese} su ${zona.dentro}`);
+controlla(await scelte() === zona.dentro && zona.dentro >= 13, 'lasciando il mouse, quelle stelle sono scelte', `${await scelte()}`);
+controlla(!(await pagina.evaluate(() => document.querySelector('.riquadro-scelta'))), 'poi il riquadro sparisce');
+await pagina.waitForTimeout(150);
+const annuncioRiquadro = await pagina.evaluate(() => [...document.querySelectorAll('[aria-live]')].map((n) => n.textContent).join(' | '));
+controlla(/Scelte \d+ stelle\. Hai scelto \d+ foto\./.test(annuncioRiquadro), 'il lettore di schermo sente quante stelle sono state scelte', annuncioRiquadro);
+visto = await trascinaRiquadro();
+controlla(await scelte() === 0, 'un altro riquadro sulle stesse stelle le toglie');
+await pagina.mouse.click(zona.sx, zona.sy);
+controlla(await scelte() === 0, 'un clic sul cielo vuoto non sceglie niente');
+
 // 7. Una cartella senza foto, e chi annulla
 await pagina.evaluate(() => { window.__cartella = ''; });
 await pagina.click('#cmd-altra-cartella');

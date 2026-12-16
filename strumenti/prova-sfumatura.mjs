@@ -1,4 +1,4 @@
-// Prova della versione 1.1: la sfumatura larga dello stile morbido.
+// Prova della versione 1.1: la sfumatura larga dello stile morbido; e i bordi della versione 1.2.
 //   node strumenti/prova-sfumatura.mjs [cartella-immagini]
 // Prima la sfumatura da sola, su immagini fatte apposta: le foto si sciolgono in una fascia larga,
 // senza gradini; il confine è mosso; la parte importante resta com'è; la protagonista si allarga sopra le altre.
@@ -22,14 +22,14 @@ const sorgente = readFileSync(new URL('../src/js/92-fusione.js', import.meta.url
 const { sfumaMorbido, rumoreMorbido, misureSfumatura } = new Function(`${sorgente}; return { sfumaMorbido, rumoreMorbido, misureSfumatura };`)();
 
 // Due foto piatte affiancate su un foglio W×H, tagliate a x = c. colore(x, y, quale) dà il colore di «a» o «b».
-function coppia({ W = 400, H = 200, c = 200, colore, ruoli = ['coro', 'coro'], parti = [null, null], seme = 7 }) {
+function coppia({ W = 400, H = 200, c = 200, colore, ruoli = ['coro', 'coro'], parti = [null, null], seme = 7, bordi = 'mossi' }) {
   const celle = [{ x0: 0, y0: 0, x1: c, y1: H }, { x0: c, y0: 0, x1: W, y1: H }];
   const tessere = celle.map((cella, k) => {
-    const mis = misureSfumatura(cella, W, H, 'larga', ruoli[k]);
+    const mis = misureSfumatura(cella, W, H, 'larga', ruoli[k], bordi, k ? 0.8 : 0.3);
     const E = { x0: k ? c - mis.margine : 0, y0: 0, x1: k ? W : c + mis.margine, y1: H };
     const w = E.x1 - E.x0, data = new Uint8ClampedArray(w * H * 4);
     for (let y = 0; y < H; y++) for (let x = 0; x < w; x++) data.set([...colore(E.x0 + x, y, k), 255], (y * w + x) * 4);
-    return { cella, E, img: { data, width: w, height: H }, parte: parti[k], ...mis, rumore: rumoreMorbido(seme + k, mis.banda * 1.3) };
+    return { cella, E, img: { data, width: w, height: H }, parte: parti[k], ...mis, rumore: rumoreMorbido(seme + k, mis.banda * mis.passo), respiro: mis.varia ? rumoreMorbido(seme + k + 50, mis.banda * 3) : null };
   });
   const r = sfumaMorbido({ W, H, tessere });
   return { ...r, W, H, c, tessere, px: (x, y) => r.data[(y * W + x) * 4] };
@@ -77,6 +77,35 @@ const meta = (r, y) => { for (let x = 0; x < r.W - 1; x++) if (r.px(x, y) <= 130
   let salto = 0;
   for (let y = 10; y < 190; y++) for (let x = 100; x < 300; x++) salto = Math.max(salto, Math.abs(piano.px(x, y + 1) - piano.px(x, y)));
   controlla(salto <= 20, 'attorno alla parte importante non si vede un riquadro', `salto più grande ${salto} su 140`);
+}
+{
+  // I bordi: calmi quasi dritti, capricciosi con curve grandi; e la parte importante resta anche con quelli
+  const colore = (x, y, k) => (k ? [200, 200, 200] : [60, 60, 60]);
+  const spostamento = (bordi) => {
+    let somma = 0;
+    for (const seme of [3, 11, 19, 27]) {
+      const r = coppia({ colore, bordi, seme, H: 400 });
+      const p = Array.from({ length: 40 }, (_, k) => meta(r, k * 10));
+      somma += Math.max(...p) - Math.min(...p);
+    }
+    return somma / 4;
+  };
+  const calmi = spostamento('calmi'), mossi = spostamento('mossi'), capricciosi = spostamento('capricciosi');
+  controlla(calmi <= 2, 'con i bordi calmi il confine è quasi dritto', `si sposta di ${calmi.toFixed(0)} punti`);
+  controlla(capricciosi >= 2.5 * mossi && capricciosi >= 25, 'con i bordi capricciosi il confine fa curve grandi', `mossi ${mossi.toFixed(0)}, capricciosi ${capricciosi.toFixed(0)} punti`);
+  const larghe = ['calmi', 'capricciosi'].map((b) => misureSfumatura({ x0: 0, y0: 0, x1: 300, y1: 300 }, 600, 600, 'larga', 'coro', b, 0.9).banda);
+  controlla(larghe[1] > larghe[0] * 1.2, 'con i bordi capricciosi ogni foto ha la sua larghezza di sfumatura', larghe.map((v) => v.toFixed(0)).join(' → '));
+  const rumore = (x, y, s) => { const v = Math.sin(x * 12.9898 + y * 78.233 + s * 37.719) * 43758.5453; return v - Math.floor(v); };
+  const fine = (x, y, k) => { const v = Math.round(60 + 140 * rumore(x, y, k)); return [v, v, v]; };
+  const parte = { x0: 150, y0: 60, x1: 196, y1: 140 };
+  let peggio = 0;
+  for (const seme of [3, 11, 19, 27, 35]) {
+    const r = coppia({ colore: fine, parti: [parte, null], bordi: 'capricciosi', seme });
+    let cambiati = 0, tot = 0;
+    for (let y = parte.y0; y < parte.y1; y++) for (let x = parte.x0; x < parte.x1; x++) { tot++; if (Math.abs(r.px(x, y) - fine(x, y, 0)[0]) > 3) cambiati++; }
+    peggio = Math.max(peggio, cambiati / tot);
+  }
+  controlla(peggio < 0.02, 'anche con i bordi capricciosi la parte importante resta com\'era', `al massimo ${(peggio * 100).toFixed(1)}% dei punti`);
 }
 {
   // Dove la foto non ha bordo vero, conta meno; ai limiti dell'immagine allungata il peso arriva a zero
@@ -149,9 +178,21 @@ for (const [valore, frase] of [['media', /^Sfumatura media\.$/], ['stretta', /^S
   viste.add(h);
   controlla(frase.test(await app.textContent('#annuncio').catch(() => '')) || frase.test(await app.evaluate(() => [...document.querySelectorAll('[aria-live]')].map((n) => n.textContent).join(' | '))), `il lettore di schermo sente la sfumatura ${valore}`);
 }
+controlla(await app.isDisabled('input[name="op-bordi"][value="mossi"]') && await app.isVisible('#op-bordi-nota'), 'con la sfumatura stretta i bordi non si scelgono, e l\'app dice perché');
 await app.click('input[name="op-sfumatura"][value="larga"]');
 await disegnato();
 controlla(await disegno() === larga, 'tornando a larga, il collage è lo stesso di prima');
+controlla(await app.isChecked('input[name="op-bordi"][value="mossi"]') && !(await app.isDisabled('input[name="op-bordi"][value="mossi"]')), 'all\'inizio i bordi sono mossi, e con la sfumatura larga si scelgono');
+for (const valore of ['calmi', 'capricciosi']) {
+  await app.click(`input[name="op-bordi"][value="${valore}"]`);
+  await disegnato();
+  const h = await disegno();
+  controlla(!viste.has(h), `con i bordi ${valore} il collage cambia`);
+  viste.add(h);
+}
+await app.click('input[name="op-bordi"][value="mossi"]');
+await disegnato();
+controlla(await disegno() === larga, 'tornando ai bordi mossi, il collage è lo stesso di prima');
 await app.click('label:has(input[name="stile"][value="carta"])');
 await disegnato();
 controlla(await app.isDisabled('input[name="op-sfumatura"][value="larga"]') && await app.isVisible('#op-sfumatura-nota'), 'con carta e istantanee la sfumatura non si sceglie, e l\'app dice perché');

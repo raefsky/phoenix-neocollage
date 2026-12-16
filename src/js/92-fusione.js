@@ -293,14 +293,20 @@ function rumoreMorbido(seme, passo) {
   return (x, y) => 0.7 * strato(x, y, passo) + 0.3 * strato(x + 1000, y + 1000, passo / 2.6);
 }
 
-// Quanto è larga la fascia di una foto, e quanto la foto si spinge sotto le vicine
-function misureSfumatura(cella, W, H, sfumatura, ruolo) {
-  const banda = Math.max(2, Math.min(BANDE_SFUMATURA[sfumatura] * Math.min(W, H), 0.4 * (cella.x1 - cella.x0), 0.4 * (cella.y1 - cella.y0)));
+// I bordi (versione 1.2): calmi, mossi o capricciosi. mosso: quanto il confine si allontana dal taglio,
+// in bande; passo: quanto sono grandi le sue curve; varia: quanto cambia la larghezza da foto a foto e lungo il confine.
+const BORDI = { calmi: { mosso: 0, passo: 1.6, varia: 0 }, mossi: { mosso: 0.55, passo: 1.3, varia: 0 }, capricciosi: { mosso: 2.4, passo: 2.6, varia: 0.5 } };
+
+// Quanto è larga la fascia di una foto, e quanto la foto si spinge sotto le vicine.
+// caso: un numero fra 0 e 1, fisso per ogni foto del collage, che con i bordi capricciosi cambia la larghezza.
+function misureSfumatura(cella, W, H, sfumatura, ruolo, bordi = 'mossi', caso = 0.5) {
+  const b = BORDI[bordi] || BORDI.mossi;
+  const banda = Math.max(2, Math.min(BANDE_SFUMATURA[sfumatura] * Math.min(W, H) * (1 + b.varia * (2 * caso - 1)), 0.4 * (cella.x1 - cella.x0), 0.4 * (cella.y1 - cella.y0)));
   const spinta = (SPINTA_RUOLO[ruolo] || 0) * banda;
-  return { banda, spinta, margine: Math.ceil(banda * 1.6 + spinta) };
+  return { banda, spinta, mosso: b.mosso, varia: b.varia, passo: b.passo, margine: Math.ceil(banda * (1 + b.varia + Math.max(0.55, 0.6 * b.mosso)) * 1.05 + spinta) };
 }
 
-// tessere: [{ cella, E, img, parte, vera, banda, spinta, rumore }]; vera: dove c'è la foto. Si lavora una riga alla volta: poca memoria.
+// tessere: [{ cella, E, img, parte, vera, banda, spinta, rumore, mosso, varia, respiro }]; vera: dove c'è la foto. Si lavora una riga alla volta: poca memoria.
 function sfumaMorbido({ W, H, tessere }) {
   const out = new Uint8ClampedArray(W * H * 4);
   const acc = new Float32Array(W * 4);
@@ -308,7 +314,8 @@ function sfumaMorbido({ W, H, tessere }) {
   for (let y = 0; y < H; y++) {
     acc.fill(0);
     for (const T of tessere) {
-      const { E, cella: c, img, banda, spinta, rumore, parte } = T;
+      const { E, cella: c, img, banda, spinta, rumore, parte, respiro } = T;
+      const mosso = T.mosso ?? 0.55, varia = T.varia || 0;
       if (y < E.y0 || y >= E.y1) continue;
       const yc = y + 0.5;
       const oy = yc < c.y0 ? c.y0 - yc : yc > c.y1 ? yc - c.y1 : 0;
@@ -323,7 +330,8 @@ function sfumaMorbido({ W, H, tessere }) {
         if (ox || oy) d = -Math.hypot(ox, oy);
         else d = Math.min(dyIn, c.x0 > 0 ? xc - c.x0 : Infinity, c.x1 < W ? c.x1 - xc : Infinity);
         if (d > 3 * banda) d = 3 * banda;
-        let w = dolce((d + spinta + 0.55 * banda * rumore(x, y)) / (2 * banda) + 0.5);
+        const largo = respiro ? 1 + varia * respiro(x, y) : 1; // con i bordi capricciosi la fascia si allarga e si stringe
+        let w = dolce((d + spinta + mosso * banda * rumore(x, y)) / (2 * banda * largo) + 0.5);
         // vicino al limite dell'immagine allungata il peso va a zero senza gradini;
         // fuori dalla foto vera (dove la foto continua a specchio) pesa meno
         const bordo = Math.min(xc - E.x0, E.x1 - xc, yc - E.y0, E.y1 - yc);
@@ -336,7 +344,10 @@ function sfumaMorbido({ W, H, tessere }) {
         if (parte) {
           const ax = (parte.x1 - parte.x0) * 0.71 + 0.3 * banda, ay = (parte.y1 - parte.y0) * 0.71 + 0.3 * banda;
           const e = Math.hypot((xc - (parte.x0 + parte.x1) / 2) / ax, (yc - (parte.y0 + parte.y1) / 2) / ay);
-          if (e < 1) w *= 1 + 400 * dolce(((1 - e) * Math.min(ax, ay)) / banda) ** 2 * dolce(d / (0.5 * banda) + 1);
+          if (e < 1) {
+            const p = dolce(((1 - e) * Math.min(ax, ay)) / banda) ** 2 * dolce(d / (0.5 * banda) + 1);
+            w = Math.max(w, p) * (1 + 400 * p); // anche se il confine mosso la spingerebbe via, la parte importante resta
+          }
         }
         if (w <= 0) continue;
         const o = x * 4;
@@ -364,7 +375,7 @@ function sfumaMorbido({ W, H, tessere }) {
       const d = new Int16Array(s1 - s0);
       for (let t = 0; t < d.length; t++) {
         const [x, y] = verticale ? [c, s0 + t] : [s0 + t, c];
-        const sa = A.spinta + 0.55 * A.banda * A.rumore(x, y), sb = B.spinta + 0.55 * B.banda * B.rumore(x, y);
+        const sa = A.spinta + (A.mosso ?? 0.55) * A.banda * A.rumore(x, y), sb = B.spinta + (B.mosso ?? 0.55) * B.banda * B.rumore(x, y);
         d[t] = Math.max(-m, Math.min(m, Math.round((sa - sb) / 2)));
       }
       cuciture.push({ verticale, c, s0, s1, m, d });

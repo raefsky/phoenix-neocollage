@@ -281,7 +281,7 @@ function aggiornaScelta(annunciare = true) {
     g.classList.toggle('in-parte', prese > 0 && prese < c.foto.length);
   }
   const n = cielo.scelte.size;
-  sceltaTesto.textContent = n === 0 ? 'Scegli una costellazione, oppure le stelle una per una.'
+  sceltaTesto.textContent = n === 0 ? 'Scegli una costellazione, oppure le stelle una per una. Col mouse puoi anche trascinare un riquadro sopra più stelle.'
     : n === 1 ? 'Hai scelto una foto. Per un collage ne servono almeno due.'
     : `Hai scelto ${n} foto.`;
   togliScelta.hidden = n === 0;
@@ -289,7 +289,64 @@ function aggiornaScelta(annunciare = true) {
   if (annunciare) annuncia(sceltaTesto.textContent);
 }
 
+// ---- Col mouse, un riquadro trascinato sul cielo sceglie tutte le stelle che stanno dentro.
+// Se erano già tutte scelte, le toglie. Col dito il cielo scorre come sempre.
+const trascina = { inizio: null, riquadro: null, appena: false };
+firmamento.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 || e.pointerType === 'touch' || e.target.closest('.stella, button, input, a')) return;
+  trascina.inizio = { x: e.clientX, y: e.clientY, id: e.pointerId };
+});
+function stelleNelRiquadro(a, b) {
+  const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
+  return [...firmamento.querySelectorAll('.stella')].filter((s) => {
+    const r = s.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    return cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1;
+  });
+}
+firmamento.addEventListener('pointermove', (e) => {
+  const a = trascina.inizio;
+  if (!a || e.pointerId !== a.id) return;
+  if (!trascina.riquadro) {
+    if (Math.hypot(e.clientX - a.x, e.clientY - a.y) < 6) return;
+    firmamento.setPointerCapture(e.pointerId);
+    trascina.riquadro = document.createElement('div');
+    trascina.riquadro.className = 'riquadro-scelta';
+    trascina.riquadro.setAttribute('aria-hidden', 'true');
+    firmamento.append(trascina.riquadro);
+  }
+  const f = firmamento.getBoundingClientRect();
+  const x0 = Math.min(a.x, e.clientX), y0 = Math.min(a.y, e.clientY);
+  Object.assign(trascina.riquadro.style, {
+    left: `${x0 - f.left + firmamento.scrollLeft}px`, top: `${y0 - f.top + firmamento.scrollTop}px`,
+    width: `${Math.abs(e.clientX - a.x)}px`, height: `${Math.abs(e.clientY - a.y)}px`,
+  });
+  const dentro = new Set(stelleNelRiquadro(a, { x: e.clientX, y: e.clientY }));
+  for (const s of firmamento.querySelectorAll('.stella')) s.classList.toggle('nel-riquadro', dentro.has(s));
+});
+function fineRiquadro(e, valido) {
+  const a = trascina.inizio;
+  if (!a || e.pointerId !== a.id) return;
+  trascina.inizio = null;
+  if (!trascina.riquadro) return;
+  trascina.riquadro.remove();
+  trascina.riquadro = null;
+  for (const s of firmamento.querySelectorAll('.nel-riquadro')) s.classList.remove('nel-riquadro');
+  trascina.appena = true; // il clic che segue il trascinamento non conta
+  setTimeout(() => { trascina.appena = false; }, 0);
+  if (!valido) return;
+  const ids = stelleNelRiquadro(a, { x: e.clientX, y: e.clientY }).map((s) => Number(s.dataset.foto));
+  if (!ids.length) return;
+  const tutte = ids.every((id) => cielo.scelte.has(id));
+  for (const id of ids) { if (tutte) cielo.scelte.delete(id); else cielo.scelte.add(id); }
+  aggiornaScelta(false);
+  const n = cielo.scelte.size;
+  annuncia(`${tutte ? 'Tolte' : 'Scelte'} ${ids.length === 1 ? 'una stella' : `${ids.length} stelle`}. ${n === 1 ? 'Hai scelto una foto.' : `Hai scelto ${n} foto.`}`);
+}
+firmamento.addEventListener('pointerup', (e) => fineRiquadro(e, true));
+firmamento.addEventListener('pointercancel', (e) => fineRiquadro(e, false));
+
 firmamento.addEventListener('click', (e) => {
+  if (trascina.appena) return;
   const stella = e.target.closest('.stella');
   if (stella) {
     const id = Number(stella.dataset.foto);

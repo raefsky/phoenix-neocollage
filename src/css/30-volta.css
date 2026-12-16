@@ -23,7 +23,7 @@
 .testata-titolo:focus { outline: none; }
 .testata-conto { margin: 0; color: var(--cenere); flex: 1 1 18rem; }
 
-.firmamento { position: relative; flex: 1; overflow-y: auto; overflow-x: hidden; }
+.firmamento { position: relative; flex: 1; overflow-y: auto; overflow-x: hidden; user-select: none; }
 .firmamento-fondo { position: absolute; left: 0; width: 1px; height: 24px; }
 .costellazione { position: absolute; }
 .costellazione-linee { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
@@ -69,6 +69,12 @@
   border: 1.5px solid var(--oro);
 }
 .stella:focus-visible { outline-offset: 0; border-radius: 50%; }
+/* Il riquadro trascinato col mouse, e le stelle che ci stanno dentro */
+.riquadro-scelta {
+  position: absolute; z-index: 3; pointer-events: none;
+  border: 1.5px dashed var(--oro); border-radius: 6px; background: rgba(255, 198, 90, .08);
+}
+.stella.nel-riquadro::before { opacity: 1; box-shadow: 0 0 8px 3px var(--luce), 0 0 22px 7px rgba(255, 198, 90, .55); }
 @keyframes scintilla { from { filter: brightness(.82); } to { filter: brightness(1.12); } }
 
 .etichetta {

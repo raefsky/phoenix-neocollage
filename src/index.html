@@ -132,6 +132,13 @@
       <label><input type="radio" name="op-sfumatura" value="media"> Media</label>
       <label><input type="radio" name="op-sfumatura" value="stretta"> Stretta: le foto si toccano lungo una linea</label>
     </fieldset>
+    <fieldset class="opzione opzione-scelte" id="op-bordi">
+      <legend>Bordi</legend>
+      <p class="opzione-nota" id="op-bordi-nota" hidden>I bordi si vedono con la sfumatura larga o media.</p>
+      <label><input type="radio" name="op-bordi" value="calmi"> Calmi</label>
+      <label><input type="radio" name="op-bordi" value="mossi" checked> Mossi</label>
+      <label><input type="radio" name="op-bordi" value="capricciosi"> Capricciosi: curve grandi, ogni foto a modo suo</label>
+    </fieldset>
     <fieldset class="opzione opzione-scelte" id="op-sfondo">
       <legend>Sfondo</legend>
       <p class="opzione-nota" id="op-sfondo-nota">Lo sfondo si vede con carta e istantanee.</p>
@@ -219,7 +226,7 @@
   <p class="scheda-versione">Versione @@versione@@</p>
   <h3>Come si usa</h3>
   <ol class="scheda-elenco">
-    <li><strong>Il cielo.</strong> Apri la cartella delle tue foto: diventano stelle, raccolte in costellazioni. Scegli una costellazione, oppure le stelle una per una.</li>
+    <li><strong>Il cielo.</strong> Apri la cartella delle tue foto: diventano stelle, raccolte in costellazioni. Scegli una costellazione, oppure le stelle una per una. Col mouse puoi anche trascinare un riquadro sopra più stelle.</li>
     <li><strong>La cenere.</strong> Le foto scelte diventano braci. Spegni quelle che non vuoi. La più grande sarà la protagonista.</li>
     <li><strong>La fiamma.</strong> Dalla fiamma nasce il collage. Scegli lo stile e le opzioni. «Un'altra fiamma» ne prova un altro.</li>
     <li><strong>Salva ed esporta.</strong> «Salva il progetto» ti fa ritrovare lo stesso collage. «Salva portatile» lo porta su un altro computer. «Esporta» crea i file JPEG, PNG e PDF.</li>
@@ -235,10 +242,25 @@
   </ul>
   <h3>Le tue foto</h3>
   <p>Le foto restano sul tuo computer. L'app non le invia a nessuno: non c'è un server e non serve un account. Le foto originali non si toccano mai.</p>
+  <h3>Installare l'app</h3>
+  <p>Installata, l'app si apre dalla sua icona, in una finestra sua, e funziona anche senza internet.</p>
+  <ul class="scheda-elenco">
+    <li><strong>Edge e Chrome</strong>, su Windows e su Mac: a destra nella barra dell'indirizzo c'è un'icona per installare l'app. Se non la vedi, cerca «Installa» nel menu del browser, quello con i tre puntini.</li>
+    <li><strong>Safari</strong>, su Mac: menu File, poi «Aggiungi al Dock».</li>
+    <li><strong>Firefox</strong> non installa le app: l'app si usa nella pagina.</li>
+  </ul>
+  <h3>Togliere l'app</h3>
+  <ul class="scheda-elenco">
+    <li><strong>Edge e Chrome:</strong> apri l'app, poi il menu con i tre puntini in alto nella sua finestra, e scegli «Disinstalla». Su Windows si può anche da Impostazioni, poi App.</li>
+    <li><strong>Safari:</strong> togli l'icona dal Dock, poi cancella l'app dalla cartella Applicazioni della tua cartella utente.</li>
+    <li><strong>Per cancellare anche ciò che il browser tiene per l'app</strong> (i suoi file e i modelli dell'occhio): apri le impostazioni del sito, con l'icona a sinistra dell'indirizzo, e cancella i dati del sito.</li>
+  </ul>
+  <p>Le tue foto e i progetti «Phoenix» salvati nelle cartelle delle foto restano dove sono: l'app non li tocca.</p>
   <h3>Licenza</h3>
   <p>Phoenix NeoCollage si può usare, studiare e modificare liberamente, ma non per guadagnarci: vale la licenza PolyForm Noncommercial 1.0.0. Il nome e il logo restano dell'autore. Chi cambia l'app e la distribuisce deve darle un altro nome e un altro logo.</p>
   <h3>L'occhio</h3>
   <p>Per guardare le foto l'app usa tre piccoli modelli di intelligenza artificiale, che lavorano sul tuo computer. YuNet trova i volti: licenza MIT. EfficientNet-Lite0 dice che cosa mostra una foto, ed EfficientDet-Lite0 trova persone, animali e oggetti: licenza Apache 2.0. I testi delle licenze sono nella cartella <span class="percorso">modelli/licenze</span>.</p>
+  <p><strong>Dove stanno.</strong> I modelli sono file dell'app, nella cartella <span class="percorso">modelli</span>, circa 16 MB in tutto. Arrivano insieme alla pagina la prima volta che la apri. Poi il browser li tiene sul tuo computer, insieme al resto dell'app: per questo l'occhio funziona anche senza internet. L'app non scarica nient'altro, e non manda via niente. Se cancelli i dati del sito, o togli l'app, il browser cancella anche i modelli; tornano la prossima volta che apri la pagina.</p>
   <h3>Caratteri</h3>
   <p>Marcellus e Jost, con la licenza SIL Open Font License 1.1. I testi delle licenze sono nella cartella <span class="percorso">caratteri/licenze</span>.</p>
   <form method="dialog"><button class="tasto" id="cmd-chiudi-info">Chiudi</button></form>

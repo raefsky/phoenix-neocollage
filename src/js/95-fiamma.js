@@ -13,7 +13,7 @@ const fiammaStato = document.getElementById('fiamma-stato');
 const fiamma = {
   collage: null, elementi: [], braci: [], immagini: new Map(), giro: 0, inAttesa: false, accordo: false, cuciture: [], stile: 'morbido', pezzi: [],
   // le opzioni (tappa 10): restano finché l'app è aperta
-  opzioni: { formato: '3:2', verticale: false, libera: [30, 20], dpi: 300, quante: 0, atmosfera: 'naturali', sfumatura: 'larga', sfondo: 'foto', colore: '#e8dfcf', ordine: 'libero' },
+  opzioni: { formato: '3:2', verticale: false, libera: [30, 20], dpi: 300, quante: 0, atmosfera: 'naturali', sfumatura: 'larga', bordi: 'mossi', sfondo: 'foto', colore: '#e8dfcf', ordine: 'libero' },
   stampa: [],
 };
 const proporzioneFoglio = () => proporzioneDi(fiamma.opzioni);
@@ -291,7 +291,8 @@ async function dipingiMorbido(Wp, Hp, immagine, vivo) {
   for (let i = 0; i < tessere.length; i++) {
     const t = tessere[i], c = celle[i], foto = fotoDellaBrace(t.id);
     const e = fiamma.elementi.find((x) => x.id === t.id);
-    const larga = sfumatura ? misureSfumatura(c, Wp, Hp, sfumatura, e.ruolo) : null;
+    const semeFoto = (fiamma.collage.seme ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0;
+    const larga = sfumatura ? misureSfumatura(c, Wp, Hp, sfumatura, e.ruolo, fiamma.opzioni.bordi, generatore(semeFoto)()) : null;
     const mt = larga ? larga.margine : margine;
     const mg = [c.x0 > 0 ? mt : 0, c.x1 < Wp ? mt : 0, c.y0 > 0 ? mt : 0, c.y1 < Hp ? mt : 0];
     const cw = c.x1 - c.x0, ch = c.y1 - c.y0;
@@ -310,7 +311,11 @@ async function dipingiMorbido(Wp, Hp, immagine, vivo) {
     const vera = { x0: E.x0 + ((x0 - es.x) / es.w) * ew, x1: E.x0 + ((x1 - es.x) / es.w) * ew, y0: E.y0 + ((y0 - es.y) / es.h) * eh, y1: E.y0 + ((y1 - es.y) / es.h) * eh };
     const n = f.nucleo, p = e.parte;
     pezzi.push({
-      ...(larga ? { vera, banda: larga.banda, spinta: larga.spinta, rumore: rumoreMorbido((fiamma.collage.seme ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0, larga.banda * 1.3) } : {}),
+      ...(larga ? {
+        vera, banda: larga.banda, spinta: larga.spinta, mosso: larga.mosso, varia: larga.varia,
+        rumore: rumoreMorbido(semeFoto, larga.banda * larga.passo),
+        respiro: larga.varia ? rumoreMorbido(semeFoto ^ 0x51ed, larga.banda * 3) : null,
+      } : {}),
       cella: c, E, img: gg.getImageData(0, 0, ew, eh),
       parte: p ? {
         x0: Math.floor(c.x0 + ((p.x - n.x) / n.w) * cw), x1: Math.ceil(c.x0 + ((p.x + p.w - n.x) / n.w) * cw),

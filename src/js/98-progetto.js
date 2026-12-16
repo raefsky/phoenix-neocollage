@@ -250,7 +250,7 @@ async function riapriProgetto(p) {
   fiamma.accordo = !!d.accordo;
   tastoAccordo.setAttribute('aria-pressed', String(fiamma.accordo));
   // i progetti fatti prima della versione 1.1 restano com'erano: sfumatura stretta
-  fiamma.opzioni = { ...fiamma.opzioni, sfumatura: 'stretta', ...(d.opzioni || {}) };
+  fiamma.opzioni = { ...fiamma.opzioni, sfumatura: 'stretta', bordi: 'mossi', ...(d.opzioni || {}) };
   mostraOpzioni();
   // Il collage: lo stesso, con i numeri delle foto di oggi
   let collage = null;

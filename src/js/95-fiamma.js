@@ -306,8 +306,7 @@ async function dipingiMorbido(Wp, Hp, immagine, vivo) {
     const x0 = Math.max(0, es.x), x1 = Math.min(1, es.x + es.w), y0 = Math.max(0, es.y), y1 = Math.min(1, es.y + es.h);
     gg.drawImage(img, x0 * img.width, y0 * img.height, (x1 - x0) * img.width, (y1 - y0) * img.height,
       ((x0 - es.x) / es.w) * ew, ((y0 - es.y) / es.h) * eh, ((x1 - x0) / es.w) * ew, ((y1 - y0) / es.h) * eh);
-    if (larga) specchiaBordi(tela, gg, Math.round(((x0 - es.x) / es.w) * ew), Math.round(((x1 - es.x) / es.w) * ew), Math.round(((y0 - es.y) / es.h) * eh), Math.round(((y1 - es.y) / es.h) * eh));
-    // dove c'è davvero la foto, nel foglio: fuori da lì la foto (allungata a specchio) pesa meno
+    // dove c'è davvero la foto, nel foglio: lì finiscono i suoi dettagli, piano
     const vera = { x0: E.x0 + ((x0 - es.x) / es.w) * ew, x1: E.x0 + ((x1 - es.x) / es.w) * ew, y0: E.y0 + ((y0 - es.y) / es.h) * eh, y1: E.y0 + ((y1 - es.y) / es.h) * eh };
     const n = f.nucleo, p = e.parte;
     pezzi.push({
@@ -327,25 +326,6 @@ async function dipingiMorbido(Wp, Hp, immagine, vivo) {
   const { data, cuciture } = sfumatura ? sfumaMorbido({ W: Wp, H: Hp, tessere: pezzi }) : cuciMorbido({ W: Wp, H: Hp, tessere: pezzi, margine });
   if (!vivo()) return null;
   return { data: tingi(data, fiamma.opzioni.atmosfera), cuciture };
-}
-
-// Dove la foto non basta a coprire la parte allungata, la si continua a specchio: sotto la sfumatura non si nota
-function specchiaBordi(tela, g, x0, x1, y0, y1) {
-  const w = tela.width, h = tela.height;
-  x0 = Math.max(0, Math.min(w - 1, x0)); x1 = Math.max(x0 + 1, Math.min(w, x1));
-  y0 = Math.max(0, Math.min(h - 1, y0)); y1 = Math.max(y0 + 1, Math.min(h, y1));
-  if (x0 === 0 && x1 === w && y0 === 0 && y1 === h) return;
-  const copia = (() => { const c = new OffscreenCanvas(w, h); c.getContext('2d').drawImage(tela, 0, 0); return c; });
-  let c = copia();
-  const sx = (a) => Math.min(a, x1 - x0), sy = (a) => Math.min(a, y1 - y0);
-  if (x0 > 0) { const a = sx(x0); g.setTransform(-1, 0, 0, 1, 2 * x0, 0); g.drawImage(c, x0, y0, a, y1 - y0, x0, y0, a, y1 - y0); }
-  if (x1 < w) { const a = sx(w - x1); g.setTransform(-1, 0, 0, 1, 2 * x1, 0); g.drawImage(c, x1 - a, y0, a, y1 - y0, x1 - a, y0, a, y1 - y0); }
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  if (y0 === 0 && y1 === h) return;
-  c = copia();
-  if (y0 > 0) { const a = sy(y0); g.setTransform(1, 0, 0, -1, 0, 2 * y0); g.drawImage(c, 0, y0, w, a, 0, y0, w, a); }
-  if (y1 < h) { const a = sy(h - y1); g.setTransform(1, 0, 0, -1, 0, 2 * y1); g.drawImage(c, 0, y1 - a, w, a, 0, y1 - a, w, a); }
-  g.setTransform(1, 0, 0, 1, 0, 0);
 }
 
 // ---- Carta e istantanee: lo sfondo preso dalle foto, poi le foto appoggiate, con l'ombra

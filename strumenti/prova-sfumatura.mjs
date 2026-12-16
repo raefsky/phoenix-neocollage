@@ -108,7 +108,7 @@ const meta = (r, y) => { for (let x = 0; x < r.W - 1; x++) if (r.px(x, y) <= 130
   controlla(peggio < 0.02, 'anche con i bordi capricciosi la parte importante resta com\'era', `al massimo ${(peggio * 100).toFixed(1)}% dei punti`);
 }
 {
-  // Dove la foto non ha bordo vero, conta meno; ai limiti dell'immagine allungata il peso arriva a zero
+  // Dove la foto non ha bordo vero, la vicina prende il posto; ai limiti dell'immagine allungata il peso arriva a zero
   const W = 400, H = 200, c = 200;
   const mis = misureSfumatura({ x0: 0, y0: 0, x1: c, y1: H }, W, H, 'larga', 'coro');
   const fai = (E, v) => { const w = E.x1 - E.x0, data = new Uint8ClampedArray(w * H * 4); for (let i = 0; i < data.length; i += 4) data.set([v, v, v, 255], i); return { data, width: w, height: H }; };
@@ -119,9 +119,43 @@ const meta = (r, y) => { for (let x = 0; x < r.W - 1; x++) if (r.px(x, y) <= 130
   ];
   const r = sfumaMorbido({ W, H, tessere });
   const dentroB = r.data[(100 * W + c + 4) * 4];
-  controlla(dentroB > 150, 'dove una foto continua solo a specchio, pesa meno della vicina', `${dentroB}`);
+  controlla(dentroB > 150, 'dove una foto non ha più bordo vero, la vicina prende il posto', `${dentroB}`);
   const fine = r.data[(100 * W + EA.x1 - 1) * 4];
   controlla(fine >= 198, 'al limite dell\'immagine allungata la foto non lascia un gradino', `${fine}`);
+}
+{
+  // Il passaggio dolce: i dettagli passano in una fascia stretta (niente immagini doppie), la luce in una larga
+  const W = 400, H = 200, c = 200;
+  const a = (x, y) => (((x >> 2) & 1) ? 60 : 200), b = (x, y) => (((y >> 2) & 1) ? 60 : 200);
+  const r = coppia({ colore: (x, y, k) => { const v = k ? b(x, y) : a(x, y); return [v, v, v]; }, bordi: 'calmi' });
+  const banda = r.tessere[0].banda;
+  let doppi = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (a(x, y) !== b(x, y) && Math.abs(r.px(x, y) - 130) < 35) doppi++;
+  controlla(doppi / H < 0.25 * banda, 'nel passaggio le due foto non si vedono una sopra l\'altra', `${(doppi / H).toFixed(1)} punti doppi per riga, banda ${banda.toFixed(0)}`);
+  const luce = coppia({ colore: (x, y, k) => (k ? [200, 200, 200] : [60, 60, 60]), bordi: 'calmi' });
+  let larghi = 0;
+  for (let x = 0; x < W; x++) if (luce.px(x, 100) > 75 && luce.px(x, 100) < 185) larghi++;
+  controlla(larghi >= banda, 'la luce invece passa piano, in una fascia larga', `${larghi} punti, banda ${banda.toFixed(0)}`);
+}
+{
+  // Dove una foto finisce davvero (poco oltre il suo posto), nessun taglio: i suoi dettagli svaniscono piano
+  const W = 400, H = 200, c = 200;
+  const mis = misureSfumatura({ x0: 0, y0: 0, x1: c, y1: H }, W, H, 'larga', 'coro', 'calmi');
+  const rumore = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
+  const EA = { x0: 0, y0: 0, x1: c + mis.margine, y1: H }, EB = { x0: c - mis.margine, y0: 0, x1: W, y1: H }, veraA = { x0: 0, y0: 0, x1: c + 6, y1: H };
+  const fai = (E, pixel) => { const w = E.x1 - E.x0, data = new Uint8ClampedArray(w * H * 4); for (let y = 0; y < H; y++) for (let x = 0; x < w; x++) data.set(pixel(E.x0 + x, y), (y * w + x) * 4); return { data, width: w, height: H }; };
+  const tessere = [
+    { cella: { x0: 0, y0: 0, x1: c, y1: H }, E: EA, img: fai(EA, (x, y) => (x < veraA.x1 ? [Math.round(40 + 120 * rumore(x, y)), 80, 80, 255] : [0, 0, 0, 0])), parte: null, vera: veraA, ...mis, rumore: () => 0 },
+    { cella: { x0: c, y0: 0, x1: W, y1: H }, E: EB, img: fai(EB, () => [200, 200, 200, 255]), parte: null, vera: { x0: 0, y0: 0, x1: W, y1: H }, ...mis, rumore: () => 0 },
+  ];
+  const r = sfumaMorbido({ W, H, tessere });
+  // per ogni colonna: quanto varia la foto (i dettagli) e la sua luce media; fra colonne vicine, nessun salto
+  const col = (x) => { let s = 0, q = 0; for (let y = 0; y < H; y++) { const v = r.data[(y * W + x) * 4]; s += v; q += v * v; } const m = s / H; return { m, d: Math.sqrt(Math.max(0, q / H - m * m)) }; };
+  // (la luce si guarda a gruppi di 8 colonne: la foto stessa è granulosa; un taglio vero toglierebbe tutti i 35 punti di dettaglio in un passo)
+  const luce = (x) => { let s = 0; for (let k = 0; k < 8; k++) s += col(x + k).m; return s / 8; };
+  let saltoLuce = 0, saltoDettagli = 0;
+  for (let x = 100; x < 300; x++) { saltoLuce = Math.max(saltoLuce, Math.abs(luce(x + 1) - luce(x))); saltoDettagli = Math.max(saltoDettagli, Math.abs(col(x + 1).d - col(x).d)); }
+  controlla(saltoLuce <= 5 && saltoDettagli <= 12, 'dove una foto finisce davvero non c\'è un taglio', `salto della luce ${saltoLuce.toFixed(1)}, dei dettagli ${saltoDettagli.toFixed(1)} su 35`);
 }
 
 // ---------- Nell'app ----------

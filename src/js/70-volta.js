@@ -18,6 +18,12 @@ const cielo = { costellazioni: [], foto: [], scelte: new Set(), nomeCartella: ''
 const annuncia = (testo) => { annuncio.textContent = ''; setTimeout(() => { annuncio.textContent = testo; }, 30); };
 const foto1 = (n, una, tante) => (n === 1 ? una : tante.replace('#', n));
 
+const tastoFotoSciolte = document.getElementById('cmd-scegli-foto');
+tastoFotoSciolte.addEventListener('click', async () => {
+  const scelta = await scegliFotoSciolte();
+  if (scelta) await caricaCartella(scelta);
+});
+
 async function apriCartella() {
   let scelta;
   try {
@@ -36,8 +42,10 @@ async function apriCartella() {
 // Guarda le foto di una cartella scelta (o di un progetto portatile) e mostra il cielo.
 // Torna true se il cielo c'è.
 async function caricaCartella(scelta) {
+  tastoFotoSciolte.hidden = true;
   if (!scelta.file.length) {
-    mostraSoglia(`Nella cartella «${scelta.nome}» non ho trovato foto. Prova con un'altra.`);
+    mostraSoglia(fraseSenzaFoto(scelta));
+    tastoFotoSciolte.hidden = false;
     return false;
   }
   mostraSoglia(`Sto guardando le foto: 0 di ${scelta.file.length}.`);
@@ -48,12 +56,14 @@ async function caricaCartella(scelta) {
   });
   tasto.disabled = false;
   if (!foto.length) {
-    mostraSoglia(`Le foto della cartella «${scelta.nome}» non si aprono. Prova con un'altra.`);
+    mostraSoglia(scelta.sciolte ? 'Le foto che hai scelto non si aprono. Prova con altre.' : `Le foto della cartella «${scelta.nome}» non si aprono. Prova con un'altra, oppure con «Scegli le foto».`);
+    tastoFotoSciolte.hidden = false;
     return false;
   }
   for (const f of cielo.foto) URL.revokeObjectURL(f.miniatura);
   cielo.foto = foto;
   cielo.nomeCartella = scelta.nome;
+  cielo.sciolte = !!scelta.sciolte;
   cielo.cartella = scelta.cartella;
   cielo.costellazioni = raccogliCostellazioni(foto);
   cielo.scelte = new Set();
@@ -76,7 +86,9 @@ function mostraCielo(scartati) {
   soglia.hidden = true;
   volta.hidden = false;
   const n = cielo.foto.length, c = cielo.costellazioni.length;
-  let conto = `${foto1(n, 'Una foto', '# foto')} della cartella «${cielo.nomeCartella}», ${foto1(c, 'in una costellazione', 'in # costellazioni')}.`;
+  let conto = cielo.sciolte
+    ? `${foto1(n, 'Una foto scelta', '# foto scelte')}, ${foto1(c, 'in una costellazione', 'in # costellazioni')}.`
+    : `${foto1(n, 'Una foto', '# foto')} della cartella «${cielo.nomeCartella}», ${foto1(c, 'in una costellazione', 'in # costellazioni')}.`;
   if (scartati.length) conto += ` ${foto1(scartati.length, 'Un file non si apre e resta fuori', '# file non si aprono e restano fuori')}.`;
   testataConto.textContent = conto;
   disponiFirmamento();

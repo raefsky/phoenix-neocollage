@@ -66,6 +66,7 @@ node strumenti/prova-opzioni.mjs
 node strumenti/prova-progetto.mjs
 node strumenti/prova-portatile.mjs
 node strumenti/prova-esporta.mjs
+node strumenti/prova-grandi.mjs
 node strumenti/prova-percorso.mjs
 ```
 
@@ -144,3 +145,9 @@ Lo schermo e l'esportazione usano lo stesso disegno: `dipingiMorbido` in `95-fia
 `prova-percorso.mjs` fa tutto il percorso premendo solo i tasti: apre la cartella, sceglie le costellazioni e una stella, spegne una brace e ne fa protagonista un'altra con P, cambia stile e formato, esporta, salva con Ctrl+S, apre «Informazioni» e riapre il progetto. Spegne la rete dopo la prima visita e chiede meno movimento, quindi la fenice non vola. A ogni Tab controlla che il fuoco si veda; alla fine prova una finestra piccola, come con l'ingrandimento al 200%.
 
 Se c'è `axe-core`, la prova controlla con lui l'accessibilità di otto schermate. Si indica con la variabile `AXE_CORE`, che porta al file `axe.min.js`; senza, quei controlli si saltano e la prova lo dice.
+
+## Foto grandi e computer lenti
+
+`prova-grandi.mjs` disegna quindici foto grandi come quelle di un telefono, 4000 × 3000 punti, con la data di scatto dentro, e rallenta il processore quattro volte, come un portatile modesto. Misura quanto ci mettono il cielo, l'occhio e il collage, e controlla che la frase sotto il foglio non dica «pronto» finché le foto non sono fuse. Prova anche chi chiede meno movimento, le cartelle senza foto (vuote, con foto HEIC, con cartelle interne) e la seconda strada, «Scegli le foto».
+
+La frase del lavoro sta in `95-fiamma.js`: `inizioLavoro` all'inizio di ogni disegno, `fineLavoro` alla fine, e `fraseAllaFine` per la frase da dire quando il disegno è finito. Se intanto un'altra parte dell'app scrive nella frase, per esempio un salvataggio, la sua frase resta.

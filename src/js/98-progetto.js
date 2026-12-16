@@ -289,8 +289,7 @@ function progettoRiaperto(ripresa, n, nomeProtagonista) {
       ? ` Manca una foto, ${quali[0]}: ho ricomposto il collage senza di lei.`
       : ` Mancano ${ripresa.mancanti.length} foto, ${elenca(quali)}: ho ricomposto il collage senza di loro.`;
   } else if (ripresa.ricomposto) frase += ' Ho dovuto ricomporre il collage.';
-  fiammaStato.textContent = frase;
-  annuncia(frase);
+  fraseAllaFine(frase, frase);
   foglio.dataset.fenice = 'riaperto';
   foglio.dataset.riaperto = ripresa.ricomposto ? 'ricomposto' : 'uguale';
   progetto.firma = ripresa.mancanti.length || ripresa.ricomposto ? null : firmaProgetto();

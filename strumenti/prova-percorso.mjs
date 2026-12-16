@@ -4,7 +4,7 @@
 // premendo solo i tasti. Si controlla che il fuoco si veda sempre, che non ci siano problemi
 // di accessibilità su nessuna schermata (con axe-core, se c'è) e che, chiedendo meno movimento,
 // la fenice non voli. La rete si spegne dopo la prima visita: l'app deve bastare a se stessa.
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { servi } from './servi.mjs';
 import { scriviFotoProva } from './foto-prova.mjs';
@@ -187,7 +187,7 @@ await app.keyboard.press('Enter');
 await app.waitForSelector('#scheda-info[open]');
 controlla(await app.evaluate(() => document.activeElement.id === 'titolo-info' && document.getElementById('scheda-info').scrollTop === 0), 'la scheda si apre dall\'inizio, con il fuoco sul titolo');
 const info = await app.textContent('#scheda-info');
-controlla(['Versione 1.0.0', 'Come si usa', 'I tasti', 'YuNet', 'EfficientNet-Lite0', 'EfficientDet-Lite0', 'Apache 2.0', 'PolyForm Noncommercial'].every((t) => info.includes(t)), 'la scheda dice come si usa, i tasti, i modelli e le licenze');
+controlla([`Versione ${readFileSync(new URL('../src/versione.txt', import.meta.url), 'utf8').trim()}`, 'Come si usa', 'I tasti', 'YuNet', 'EfficientNet-Lite0', 'EfficientDet-Lite0', 'Apache 2.0', 'PolyForm Noncommercial'].every((t) => info.includes(t)), 'la scheda dice come si usa, i tasti, i modelli e le licenze');
 await axe('la scheda delle informazioni');
 if (immagini) await app.screenshot({ path: `${immagini}/t13-informazioni.png` });
 await app.keyboard.press('Escape');

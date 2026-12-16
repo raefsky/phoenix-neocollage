@@ -45,3 +45,4 @@
 .scheda-versione { color: var(--cenere); }
 .scheda form { margin-top: 1.4rem; text-align: right; }
 .percorso { font-family: ui-monospace, monospace; font-size: .95em; }
+#cmd-scegli-foto { margin-top: .9rem; }

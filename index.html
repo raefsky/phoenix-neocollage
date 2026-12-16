@@ -642,7 +642,7 @@ button { font: inherit; color: inherit; }
 
 <dialog class="scheda" id="scheda-info" aria-labelledby="titolo-info">
   <h2 id="titolo-info" tabindex="-1">Phoenix NeoCollage</h2>
-  <p class="scheda-versione">Versione 1.2.0</p>
+  <p class="scheda-versione">Versione 1.3.0</p>
   <h3>Come si usa</h3>
   <ol class="scheda-elenco">
     <li><strong>Il cielo.</strong> Apri la cartella delle tue foto: diventano stelle, raccolte in costellazioni. Scegli una costellazione, oppure le stelle una per una. Col mouse puoi anche trascinare un riquadro sopra più stelle.</li>
@@ -3248,58 +3248,145 @@ function misureSfumatura(cella, W, H, sfumatura, ruolo, bordi = 'mossi', caso = 
   return { banda, spinta, mosso: b.mosso, varia: b.varia, passo: b.passo, margine: Math.ceil(banda * (1 + b.varia + Math.max(0.55, 0.6 * b.mosso)) * 1.05 + spinta) };
 }
 
+// La luce e i colori di una foto, sfocati: si calcolano su una copia piccola (un punto ogni «passo»),
+// solo dove la foto c'è davvero, e si allargano un poco oltre il suo bordo. Torna una funzione
+// che, per un punto dell'immagine allungata, dà [r, g, b, quanto è sicuro] (sicuro: da 0 a 1).
+function luceSfocata(img, raggio) {
+  const passo = Math.max(1, Math.floor(raggio / 4));
+  const w = Math.ceil(img.width / passo), h = Math.ceil(img.height / passo);
+  const C = 5; // rosso, verde, blu, quanta foto c'è, e quanta immagine c'è (per i bordi dell'immagine)
+  const c = new Float32Array(w * h * C);
+  for (let y = 0; y < img.height; y++) {
+    const riga = Math.floor(y / passo) * w;
+    for (let x = 0; x < img.width; x++) {
+      const i = (y * img.width + x) * 4, a = img.data[i + 3] / 255;
+      const o = (riga + Math.floor(x / passo)) * C;
+      c[o + 4] += 1;
+      if (!a) continue;
+      c[o] += img.data[i] * a; c[o + 1] += img.data[i + 1] * a; c[o + 2] += img.data[i + 2] * a; c[o + 3] += a;
+    }
+  }
+  // tre passate di media mobile, in orizzontale e in verticale: quasi una campana
+  const r = Math.max(1, Math.round(raggio / passo / 2));
+  const tmp = new Float32Array(Math.max(w, h) * C);
+  const passa = (lung, quanti, indice) => {
+    for (let q = 0; q < quanti; q++) {
+      for (let volta = 0; volta < 3; volta++) {
+        for (let ch = 0; ch < C; ch++) {
+          let acc = 0;
+          for (let k = 0; k <= r && k < lung; k++) acc += c[indice(q, k) * C + ch];
+          for (let k = 0; k < lung; k++) {
+            tmp[k * C + ch] = acc;
+            if (k + r + 1 < lung) acc += c[indice(q, k + r + 1) * C + ch];
+            if (k - r >= 0) acc -= c[indice(q, k - r) * C + ch];
+          }
+        }
+        for (let k = 0; k < lung; k++) for (let ch = 0; ch < C; ch++) c[indice(q, k) * C + ch] = tmp[k * C + ch];
+      }
+    }
+  };
+  passa(w, h, (y, x) => y * w + x);
+  passa(h, w, (x, y) => y * w + x);
+  return (x, y, dove) => {
+    const gx = Math.max(0, Math.min(w - 1.001, (x + 0.5) / passo - 0.5)), gy = Math.max(0, Math.min(h - 1.001, (y + 0.5) / passo - 0.5));
+    const i = Math.floor(gx), j = Math.floor(gy), u = gx - i, v = gy - j;
+    const a = (j * w + i) * C, b = a + C, cc = a + w * C, d = cc + C;
+    const val = (ch) => (c[a + ch] * (1 - u) + c[b + ch] * u) * (1 - v) + (c[cc + ch] * (1 - u) + c[d + ch] * u) * v;
+    const s = val(3), tutto = val(4);
+    if (s > 1e-6) { dove[0] = val(0) / s; dove[1] = val(1) / s; dove[2] = val(2) / s; }
+    dove[3] = tutto > 0 ? Math.min(1, s / tutto) : 0;
+  };
+}
+
+// Il passaggio dolce (versione 1.3): come nei panorami, ogni foto si divide in due.
+// La luce e i colori (la foto sfocata) passano da una foto all'altra in una fascia larga, lungo il confine mosso;
+// i dettagli (la foto meno la sua parte sfocata) passano in una fascia stretta, lungo lo stesso confine:
+// così non restano salti di colore, e nemmeno immagini doppie in trasparenza.
+// Dove una foto non ha bordo vero, i suoi dettagli mancano e la luce sfocata si allarga di poco: la vicina prende il posto.
 // tessere: [{ cella, E, img, parte, vera, banda, spinta, rumore, mosso, varia, respiro }]; vera: dove c'è la foto. Si lavora una riga alla volta: poca memoria.
+const DETTAGLI_STRETTI = 0.18; // la fascia dei dettagli, in frazione della fascia della luce
 function sfumaMorbido({ W, H, tessere }) {
   const out = new Uint8ClampedArray(W * H * 4);
-  const acc = new Float32Array(W * 4);
+  const acc = new Float32Array(W * 13);
   const dolce = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+  const luci = tessere.map((T) => luceSfocata(T.img, T.banda));
+  const l = new Float32Array(4);
   for (let y = 0; y < H; y++) {
     acc.fill(0);
-    for (const T of tessere) {
+    tessere.forEach((T, n) => {
       const { E, cella: c, img, banda, spinta, rumore, parte, respiro } = T;
-      const mosso = T.mosso ?? 0.55, varia = T.varia || 0;
-      if (y < E.y0 || y >= E.y1) continue;
+      if (y < E.y0 || y >= E.y1) return;
+      const mosso = T.mosso ?? 0.55, varia = T.varia || 0, luce = luci[n];
       const yc = y + 0.5;
       const oy = yc < c.y0 ? c.y0 - yc : yc > c.y1 ? yc - c.y1 : 0;
       const dyIn = Math.min(c.y0 > 0 ? yc - c.y0 : Infinity, c.y1 < H ? c.y1 - yc : Infinity);
       const riga = (y - E.y0) * img.width;
       for (let x = Math.max(0, E.x0); x < Math.min(W, E.x1); x++) {
-        const i = (riga + x - E.x0) * 4;
-        if (img.data[i + 3] < 128) continue;
         const xc = x + 0.5;
         const ox = xc < c.x0 ? c.x0 - xc : xc > c.x1 ? xc - c.x1 : 0;
-        let d;
-        if (ox || oy) d = -Math.hypot(ox, oy);
-        else d = Math.min(dyIn, c.x0 > 0 ? xc - c.x0 : Infinity, c.x1 < W ? c.x1 - xc : Infinity);
+        const dentro = !ox && !oy;
+        let d = dentro ? Math.min(dyIn, c.x0 > 0 ? xc - c.x0 : Infinity, c.x1 < W ? c.x1 - xc : Infinity) : -Math.hypot(ox, oy);
         if (d > 3 * banda) d = 3 * banda;
-        const largo = respiro ? 1 + varia * respiro(x, y) : 1; // con i bordi capricciosi la fascia si allarga e si stringe
-        let w = dolce((d + spinta + mosso * banda * rumore(x, y)) / (2 * banda * largo) + 0.5);
-        // vicino al limite dell'immagine allungata il peso va a zero senza gradini;
-        // fuori dalla foto vera (dove la foto continua a specchio) pesa meno
+        const largo = respiro ? 1 + varia * respiro(x, y) : 1;
+        const s = d + spinta + mosso * banda * rumore(x, y); // la distanza dal confine mosso
+        let wL = dolce(s / (2 * banda * largo) + 0.5);
+        const wR = wL; // il peso largo, per riempire i dettagli dove manca chi li dia
+        let wD = dolce(s / (2 * banda * DETTAGLI_STRETTI) + 0.5);
+        // vicino al limite dell'immagine allungata la luce va a zero senza gradini
         const bordo = Math.min(xc - E.x0, E.x1 - xc, yc - E.y0, E.y1 - yc);
-        w *= dolce(bordo / (0.3 * banda));
+        wL *= dolce(bordo / (0.3 * banda));
+        luce(x - E.x0, y - E.y0, l);
+        wL *= dolce(l[3] / 0.35); // la luce sfocata vale dove la foto è abbastanza vicina
+        // verso la fine della foto vera (dove non è il bordo del foglio) i dettagli svaniscono piano: mai un taglio
         const v = T.vera;
-        if (v) w *= 0.35 + 0.65 * dolce(Math.min(xc - v.x0, v.x1 - xc, yc - v.y0, v.y1 - yc) / (0.5 * banda) + 1);
-        if (!ox && !oy) w = Math.max(w, 1e-3);
-        // la parte importante pesa molto di più: un ovale attorno, che cresce piano, senza riquadri;
-        // e solo dentro la casella della foto, così fuori la sfumatura resta dolce
+        let svanisce = 1;
+        if (v) {
+          const fine = Math.min(v.x0 > 0.5 ? xc - v.x0 : Infinity, v.x1 < W - 0.5 ? v.x1 - xc : Infinity, v.y0 > 0.5 ? yc - v.y0 : Infinity, v.y1 < H - 0.5 ? v.y1 - yc : Infinity);
+          svanisce = dolce(fine / (0.6 * banda));
+        }
+        // la parte importante: un ovale attorno, dove la foto vince, nella luce e nei dettagli
         if (parte) {
           const ax = (parte.x1 - parte.x0) * 0.71 + 0.3 * banda, ay = (parte.y1 - parte.y0) * 0.71 + 0.3 * banda;
           const e = Math.hypot((xc - (parte.x0 + parte.x1) / 2) / ax, (yc - (parte.y0 + parte.y1) / 2) / ay);
           if (e < 1) {
-            const p = dolce(((1 - e) * Math.min(ax, ay)) / banda) ** 2 * dolce(d / (0.5 * banda) + 1);
-            w = Math.max(w, p) * (1 + 400 * p); // anche se il confine mosso la spingerebbe via, la parte importante resta
+            // la protezione cresce piano: dal bordo della foto vera, e con una spinta che sale a poco a poco
+            // (una spinta dolce, che sale lungo tutta una fascia: due parti vicine passano l'una nell'altra senza taglio)
+            const p = dolce(((1 - e) * Math.min(ax, ay)) / banda) ** 2 * dolce(d / banda + 0.5) * svanisce;
+            const spinge = 1 + 40 * p;
+            wL = Math.max(wL, p) * spinge;
+            wD = Math.max(wD, p) * spinge;
           }
         }
-        if (w <= 0) continue;
-        const o = x * 4;
-        acc[o] += w * img.data[i]; acc[o + 1] += w * img.data[i + 1]; acc[o + 2] += w * img.data[i + 2]; acc[o + 3] += w;
+        if (dentro) { wL = Math.max(wL, 1e-4); wD = Math.max(wD, 1e-4); }
+        const o = x * 13;
+        if (wL > 0) { acc[o] += wL * l[0]; acc[o + 1] += wL * l[1]; acc[o + 2] += wL * l[2]; acc[o + 3] += wL; }
+        // i dettagli, solo dove la foto c'è davvero
+        const i = (riga + x - E.x0) * 4;
+        const a = img.data[i + 3] / 255;
+        wD *= a < 0.99 ? a * a : 1;
+
+        // la foto conta per intero, ma dà i suoi dettagli solo per la parte che non svanisce;
+        // il resto lo lascia alle foto che lì ci sono davvero (vedi sotto): così, verso la fine di una foto, mai un taglio
+        if (wD > 0) {
+          const k = wD * svanisce;
+          acc[o + 4] += k * (img.data[i] - l[0]); acc[o + 5] += k * (img.data[i + 1] - l[1]); acc[o + 6] += k * (img.data[i + 2] - l[2]);
+          acc[o + 7] += wD; acc[o + 12] += wD - k;
+        }
+        const wF = wR * svanisce * (a < 0.99 ? a * a : 1);
+        if (wF > 0) {
+          acc[o + 8] += wF * (img.data[i] - l[0]); acc[o + 9] += wF * (img.data[i + 1] - l[1]); acc[o + 10] += wF * (img.data[i + 2] - l[2]); acc[o + 11] += wF;
+        }
       }
-    }
+    });
     const r = y * W * 4;
     for (let x = 0; x < W; x++) {
-      const o = x * 4, s = acc[o + 3] || 1;
-      out[r + o] = acc[o] / s; out[r + o + 1] = acc[o + 1] / s; out[r + o + 2] = acc[o + 2] / s; out[r + o + 3] = 255;
+      // i dettagli: quelli della fascia stretta; dove non bastano (una foto finisce), quelli di chi lì c'è davvero
+      // (dove nessuna foto li ha pieni, i dettagli si fanno più leggeri: resta la luce, morbida)
+      const o = x * 13, sl = acc[o + 3] || 1, sd = acc[o + 7], sf = Math.max(1, acc[o + 11]);
+      const norm = sd > 1 ? sd : 1, resto = (Math.max(0, 1 - sd) + acc[o + 12]) / norm / sf;
+      const q = r + x * 4;
+      for (let ch = 0; ch < 3; ch++) out[q + ch] = acc[o + ch] / sl + acc[o + 4 + ch] / norm + resto * acc[o + 8 + ch];
+      out[q + 3] = 255;
     }
   }
   // Le cuciture per la matita della fenice: dove le due foto pesano uguale
@@ -3900,8 +3987,7 @@ async function dipingiMorbido(Wp, Hp, immagine, vivo) {
     const x0 = Math.max(0, es.x), x1 = Math.min(1, es.x + es.w), y0 = Math.max(0, es.y), y1 = Math.min(1, es.y + es.h);
     gg.drawImage(img, x0 * img.width, y0 * img.height, (x1 - x0) * img.width, (y1 - y0) * img.height,
       ((x0 - es.x) / es.w) * ew, ((y0 - es.y) / es.h) * eh, ((x1 - x0) / es.w) * ew, ((y1 - y0) / es.h) * eh);
-    if (larga) specchiaBordi(tela, gg, Math.round(((x0 - es.x) / es.w) * ew), Math.round(((x1 - es.x) / es.w) * ew), Math.round(((y0 - es.y) / es.h) * eh), Math.round(((y1 - es.y) / es.h) * eh));
-    // dove c'è davvero la foto, nel foglio: fuori da lì la foto (allungata a specchio) pesa meno
+    // dove c'è davvero la foto, nel foglio: lì finiscono i suoi dettagli, piano
     const vera = { x0: E.x0 + ((x0 - es.x) / es.w) * ew, x1: E.x0 + ((x1 - es.x) / es.w) * ew, y0: E.y0 + ((y0 - es.y) / es.h) * eh, y1: E.y0 + ((y1 - es.y) / es.h) * eh };
     const n = f.nucleo, p = e.parte;
     pezzi.push({
@@ -3921,25 +4007,6 @@ async function dipingiMorbido(Wp, Hp, immagine, vivo) {
   const { data, cuciture } = sfumatura ? sfumaMorbido({ W: Wp, H: Hp, tessere: pezzi }) : cuciMorbido({ W: Wp, H: Hp, tessere: pezzi, margine });
   if (!vivo()) return null;
   return { data: tingi(data, fiamma.opzioni.atmosfera), cuciture };
-}
-
-// Dove la foto non basta a coprire la parte allungata, la si continua a specchio: sotto la sfumatura non si nota
-function specchiaBordi(tela, g, x0, x1, y0, y1) {
-  const w = tela.width, h = tela.height;
-  x0 = Math.max(0, Math.min(w - 1, x0)); x1 = Math.max(x0 + 1, Math.min(w, x1));
-  y0 = Math.max(0, Math.min(h - 1, y0)); y1 = Math.max(y0 + 1, Math.min(h, y1));
-  if (x0 === 0 && x1 === w && y0 === 0 && y1 === h) return;
-  const copia = (() => { const c = new OffscreenCanvas(w, h); c.getContext('2d').drawImage(tela, 0, 0); return c; });
-  let c = copia();
-  const sx = (a) => Math.min(a, x1 - x0), sy = (a) => Math.min(a, y1 - y0);
-  if (x0 > 0) { const a = sx(x0); g.setTransform(-1, 0, 0, 1, 2 * x0, 0); g.drawImage(c, x0, y0, a, y1 - y0, x0, y0, a, y1 - y0); }
-  if (x1 < w) { const a = sx(w - x1); g.setTransform(-1, 0, 0, 1, 2 * x1, 0); g.drawImage(c, x1 - a, y0, a, y1 - y0, x1 - a, y0, a, y1 - y0); }
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  if (y0 === 0 && y1 === h) return;
-  c = copia();
-  if (y0 > 0) { const a = sy(y0); g.setTransform(1, 0, 0, -1, 0, 2 * y0); g.drawImage(c, 0, y0, w, a, 0, y0, w, a); }
-  if (y1 < h) { const a = sy(h - y1); g.setTransform(1, 0, 0, -1, 0, 2 * y1); g.drawImage(c, 0, y1 - a, w, a, 0, y1 - a, w, a); }
-  g.setTransform(1, 0, 0, 1, 0, 0);
 }
 
 // ---- Carta e istantanee: lo sfondo preso dalle foto, poi le foto appoggiate, con l'ombra
@@ -4629,7 +4696,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && volo.att
 // I salvataggi dopo il primo aggiornano lo stesso file. Dove il browser non sa scrivere nelle
 // cartelle, il file si scarica. Aprendo una cartella con un progetto, l'app chiede se riaprirlo.
 const FORMATO_PROGETTO = 1;
-const VERSIONE_APP = '1.2.0';
+const VERSIONE_APP = '1.3.0';
 const progetto = { file: null, nome: '', firma: null, salvando: false, portatile: false, inAttesa: null };
 const schedaProgetti = document.getElementById('scheda-progetti');
 const elencoProgetti = document.getElementById('elenco-progetti');

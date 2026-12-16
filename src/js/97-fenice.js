@@ -56,12 +56,15 @@ async function avviaFenice() {
   const scintille = [];
   const partenze = braci.map(() => ({ x: caso(), y: 0.45 + caso() * 0.55, a: caso() * Math.PI * 2, giro: 0.6 + caso() * 0.8 }));
   const lingue = Array.from({ length: 28 }, () => ({ fase: caso() * 10, alto: 0.5 + caso() * 0.8 }));
-  const inizio = performance.now();
+  // Il tempo del volo scorre con i fotogrammi: se il computer è occupato (fonde le foto), il volo aspetta e non salta
+  let tempo = 0, prima = null;
   let matita = null, chiaveMatita = '';
 
   const passo = (ora) => {
     if (!volo.attivo) return;
-    const t = ora - inizio;
+    tempo += prima === null ? 0 : Math.min(100, Math.max(0, ora - prima));
+    prima = ora;
+    const t = tempo;
     if (t >= DURATA_FENICE) { fermaFenice(); return; }
     const W = foglioTela.width, H = foglioTela.height;
     if (foglioFuoco.width !== W || foglioFuoco.height !== H) { foglioFuoco.width = W; foglioFuoco.height = H; }

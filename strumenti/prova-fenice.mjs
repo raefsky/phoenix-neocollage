@@ -119,6 +119,31 @@ await app.waitForTimeout(150);
 controlla(/Ecco il collage/.test(await annuncio()), 'saltando con Esc il lettore di schermo sente «Ecco il collage»', await annuncio());
 controlla(await app.isVisible('#fiamma'), 'Esc non chiude il collage: si salta solo il volo');
 
+// ---------- Mentre le foto si fondono, la fenice vola ----------
+{
+  await app.locator('input[name="stile"][value="morbido"]').check();
+  await disegnato();
+  const aiutanti = [];
+  app.on('worker', (w) => aiutanti.push(w.url()));
+  await app.evaluate(() => {
+    window.__volo = { fotogrammi: 0, mentre: 0, visto: false };
+    const giro = () => {
+      const f = document.getElementById('foglio');
+      if (f.dataset.fenice === 'in volo') { __volo.visto = true; __volo.fotogrammi++; if (f.dataset.lavora) __volo.mentre++; }
+      if (!__volo.visto || f.dataset.fenice === 'in volo') requestAnimationFrame(giro);
+    };
+    requestAnimationFrame(giro);
+  });
+  ultimo = await app.evaluate(() => document.getElementById('foglio').dataset.pronto || '');
+  await app.click('#cmd-altra-fiamma');
+  await disegnato();
+  await app.waitForFunction(() => document.getElementById('foglio').dataset.fenice === 'finita', null, { timeout: 300000 });
+  const volo = await app.evaluate(() => window.__volo);
+  controlla(aiutanti.some((u) => u.startsWith('blob:')), 'le foto si fondono a parte, senza fermare la pagina');
+  controlla(volo.mentre >= 5, 'mentre le foto si fondono, la fenice vola', `${volo.mentre} fotogrammi durante la fusione`);
+  controlla(volo.fotogrammi >= 40, 'il volo si vede tutto, senza salti', `${volo.fotogrammi} fotogrammi`);
+}
+
 // ---------- L'interruttore «Effetti» ----------
 await app.click('#cmd-effetti');
 await app.waitForTimeout(150);

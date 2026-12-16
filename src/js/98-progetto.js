@@ -249,7 +249,8 @@ async function riapriProgetto(p) {
   for (const r of document.querySelectorAll('input[name="stile"]')) r.checked = r.value === fiamma.stile;
   fiamma.accordo = !!d.accordo;
   tastoAccordo.setAttribute('aria-pressed', String(fiamma.accordo));
-  fiamma.opzioni = { ...fiamma.opzioni, ...(d.opzioni || {}) };
+  // i progetti fatti prima della versione 1.1 restano com'erano: sfumatura stretta
+  fiamma.opzioni = { ...fiamma.opzioni, sfumatura: 'stretta', ...(d.opzioni || {}) };
   mostraOpzioni();
   // Il collage: lo stesso, con i numeri delle foto di oggi
   let collage = null;

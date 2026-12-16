@@ -7,15 +7,16 @@
 
 const MARGINE_CUCITURA = 0.04; // metà della striscia comune, in frazione del lato corto del foglio
 const ZOOM_MASSIMO = 1.25;     // quanto si può ingrandire una foto per avere un po' di bordo in più
+const ZOOM_MASSIMO_LARGA = 1.3; // con la sfumatura larga serve più bordo
 
 // Quale parte della foto serve per riempire la casella e, attorno, i margini sotto le vicine.
 // q: la parte che si vede nella casella (frazioni della foto); cw, ch: la casella in punti;
 // margini: [sinistra, destra, sopra, sotto] in punti. Se la foto non ha abbastanza bordo,
 // la si ingrandisce un poco, senza mai tagliare la parte importante.
-function finestraEstesa(q, parte, cw, ch, [ml, mr, mt, mb]) {
+function finestraEstesa(q, parte, cw, ch, [ml, mr, mt, mb], zoomMassimo = ZOOM_MASSIMO) {
   const cx = q.x + q.w / 2, cy = q.y + q.h / 2;
   const entro = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-  for (let z = 1; z <= ZOOM_MASSIMO + 1e-9; z += 0.01) {
+  for (let z = 1; z <= zoomMassimo + 1e-9; z += 0.01) {
     const w = q.w / z, h = q.h / z;
     if (parte && (w < parte.w - 1e-9 || h < parte.h - 1e-9)) break;
     const ax = (ml * w) / cw, bx = (mr * w) / cw, ay = (mt * h) / ch, by = (mb * h) / ch;
@@ -25,6 +26,16 @@ function finestraEstesa(q, parte, cw, ch, [ml, mr, mt, mb]) {
       const x = entro(cx - w / 2, loX, hiX), y = entro(cy - h / 2, loY, hiY);
       return { nucleo: { x, y, w, h }, estesa: { x: x - ax, y: y - ay, w: w + ax + bx, h: h + ay + by }, zoom: z };
     }
+  }
+  // non basta. Con la sfumatura larga si ingrandisce quanto si può, per avere almeno un po' di bordo
+  if (zoomMassimo > ZOOM_MASSIMO) {
+    let z = zoomMassimo;
+    if (parte) z = Math.max(1, Math.min(z, q.w / parte.w, q.h / parte.h));
+    const w = q.w / z, h = q.h / z;
+    const x = entro(cx - w / 2, parte ? Math.max(0, parte.x + parte.w - w) : 0, parte ? Math.min(1 - w, parte.x) : 1 - w);
+    const y = entro(cy - h / 2, parte ? Math.max(0, parte.y + parte.h - h) : 0, parte ? Math.min(1 - h, parte.y) : 1 - h);
+    const ax = (ml * w) / cw, bx = (mr * w) / cw, ay = (mt * h) / ch, by = (mb * h) / ch;
+    return { nucleo: { x, y, w, h }, estesa: { x: x - ax, y: y - ay, w: w + ax + bx, h: h + ay + by }, zoom: z };
   }
   // non basta: si tiene la casella com'è, e la cucitura resta dove la foto c'è
   return { nucleo: q, estesa: { x: q.x - (ml * q.w) / cw, y: q.y - (mt * q.h) / ch, w: q.w * (1 + (ml + mr) / cw), h: q.h * (1 + (mt + mb) / ch) }, zoom: 1 };
@@ -257,4 +268,107 @@ function cuci(out, W, A, B, { verticale, c, s0, s1, m, apertoInizio, apertoFine 
     }
   }
   return { verticale, c, s0, s1, m, d };
+}
+
+// ---- La sfumatura larga (versione 1.1): le foto si sciolgono l'una nell'altra.
+// Ogni foto entra sotto le vicine; il suo peso scende piano dal bordo della casella verso fuori,
+// lungo un confine mosso come una nuvola. Dove i pesi si incontrano, le foto si mescolano.
+// Le foto più importanti pesano di più e si allargano sopra le altre; la parte importante resta nitida.
+const BANDE_SFUMATURA = { media: 0.05, larga: 0.09 }; // metà della fascia di passaggio, in frazione del lato corto
+const SPINTA_RUOLO = { protagonista: 0.5, comprimaria: 0.25, coro: 0 };
+
+// Un rumore morbido, uguale per lo schermo e per l'esportazione: valori a caso su una griglia, uniti dolcemente.
+function rumoreMorbido(seme, passo) {
+  const caso = (i, j) => {
+    let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(seme | 0, 2246822519);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return (((h ^ (h >>> 16)) >>> 0) / 4294967295) * 2 - 1;
+  };
+  const dolce = (t) => t * t * (3 - 2 * t);
+  const strato = (x, y, p) => {
+    const gx = x / p, gy = y / p, i = Math.floor(gx), j = Math.floor(gy), u = dolce(gx - i), v = dolce(gy - j);
+    const a = caso(i, j), b = caso(i + 1, j), c = caso(i, j + 1), d = caso(i + 1, j + 1);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  };
+  return (x, y) => 0.7 * strato(x, y, passo) + 0.3 * strato(x + 1000, y + 1000, passo / 2.6);
+}
+
+// Quanto è larga la fascia di una foto, e quanto la foto si spinge sotto le vicine
+function misureSfumatura(cella, W, H, sfumatura, ruolo) {
+  const banda = Math.max(2, Math.min(BANDE_SFUMATURA[sfumatura] * Math.min(W, H), 0.4 * (cella.x1 - cella.x0), 0.4 * (cella.y1 - cella.y0)));
+  const spinta = (SPINTA_RUOLO[ruolo] || 0) * banda;
+  return { banda, spinta, margine: Math.ceil(banda * 1.6 + spinta) };
+}
+
+// tessere: [{ cella, E, img, parte, vera, banda, spinta, rumore }]; vera: dove c'è la foto. Si lavora una riga alla volta: poca memoria.
+function sfumaMorbido({ W, H, tessere }) {
+  const out = new Uint8ClampedArray(W * H * 4);
+  const acc = new Float32Array(W * 4);
+  const dolce = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+  for (let y = 0; y < H; y++) {
+    acc.fill(0);
+    for (const T of tessere) {
+      const { E, cella: c, img, banda, spinta, rumore, parte } = T;
+      if (y < E.y0 || y >= E.y1) continue;
+      const yc = y + 0.5;
+      const oy = yc < c.y0 ? c.y0 - yc : yc > c.y1 ? yc - c.y1 : 0;
+      const dyIn = Math.min(c.y0 > 0 ? yc - c.y0 : Infinity, c.y1 < H ? c.y1 - yc : Infinity);
+      const riga = (y - E.y0) * img.width;
+      for (let x = Math.max(0, E.x0); x < Math.min(W, E.x1); x++) {
+        const i = (riga + x - E.x0) * 4;
+        if (img.data[i + 3] < 128) continue;
+        const xc = x + 0.5;
+        const ox = xc < c.x0 ? c.x0 - xc : xc > c.x1 ? xc - c.x1 : 0;
+        let d;
+        if (ox || oy) d = -Math.hypot(ox, oy);
+        else d = Math.min(dyIn, c.x0 > 0 ? xc - c.x0 : Infinity, c.x1 < W ? c.x1 - xc : Infinity);
+        if (d > 3 * banda) d = 3 * banda;
+        let w = dolce((d + spinta + 0.55 * banda * rumore(x, y)) / (2 * banda) + 0.5);
+        // vicino al limite dell'immagine allungata il peso va a zero senza gradini;
+        // fuori dalla foto vera (dove la foto continua a specchio) pesa meno
+        const bordo = Math.min(xc - E.x0, E.x1 - xc, yc - E.y0, E.y1 - yc);
+        w *= dolce(bordo / (0.3 * banda));
+        const v = T.vera;
+        if (v) w *= 0.35 + 0.65 * dolce(Math.min(xc - v.x0, v.x1 - xc, yc - v.y0, v.y1 - yc) / (0.5 * banda) + 1);
+        if (!ox && !oy) w = Math.max(w, 1e-3);
+        // la parte importante pesa molto di più: un ovale attorno, che cresce piano, senza riquadri;
+        // e solo dentro la casella della foto, così fuori la sfumatura resta dolce
+        if (parte) {
+          const ax = (parte.x1 - parte.x0) * 0.71 + 0.3 * banda, ay = (parte.y1 - parte.y0) * 0.71 + 0.3 * banda;
+          const e = Math.hypot((xc - (parte.x0 + parte.x1) / 2) / ax, (yc - (parte.y0 + parte.y1) / 2) / ay);
+          if (e < 1) w *= 1 + 400 * dolce(((1 - e) * Math.min(ax, ay)) / banda) ** 2 * dolce(d / (0.5 * banda) + 1);
+        }
+        if (w <= 0) continue;
+        const o = x * 4;
+        acc[o] += w * img.data[i]; acc[o + 1] += w * img.data[i + 1]; acc[o + 2] += w * img.data[i + 2]; acc[o + 3] += w;
+      }
+    }
+    const r = y * W * 4;
+    for (let x = 0; x < W; x++) {
+      const o = x * 4, s = acc[o + 3] || 1;
+      out[r + o] = acc[o] / s; out[r + o + 1] = acc[o + 1] / s; out[r + o + 2] = acc[o + 2] / s; out[r + o + 3] = 255;
+    }
+  }
+  // Le cuciture per la matita della fenice: dove le due foto pesano uguale
+  const cuciture = [];
+  for (const A of tessere) {
+    for (const B of tessere) {
+      if (A === B) continue;
+      const a = A.cella, b = B.cella;
+      const verticale = a.x1 === b.x0, orizzontale = a.y1 === b.y0;
+      if (!verticale && !orizzontale) continue;
+      const c = verticale ? a.x1 : a.y1;
+      const s0 = verticale ? Math.max(a.y0, b.y0) : Math.max(a.x0, b.x0), s1 = verticale ? Math.min(a.y1, b.y1) : Math.min(a.x1, b.x1);
+      if (s1 - s0 < 4) continue;
+      const m = Math.round(Math.min(A.banda, B.banda));
+      const d = new Int16Array(s1 - s0);
+      for (let t = 0; t < d.length; t++) {
+        const [x, y] = verticale ? [c, s0 + t] : [s0 + t, c];
+        const sa = A.spinta + 0.55 * A.banda * A.rumore(x, y), sb = B.spinta + 0.55 * B.banda * B.rumore(x, y);
+        d[t] = Math.max(-m, Math.min(m, Math.round((sa - sb) / 2)));
+      }
+      cuciture.push({ verticale, c, s0, s1, m, d });
+    }
+  }
+  return { data: out, cuciture };
 }

@@ -60,6 +60,7 @@ node strumenti/prova-occhio.mjs
 node strumenti/prova-gerarchia.mjs
 node strumenti/prova-disposizione.mjs
 node strumenti/prova-morbido.mjs
+node strumenti/prova-sfumatura.mjs
 node strumenti/prova-sparse.mjs
 node strumenti/prova-fenice.mjs
 node strumenti/prova-opzioni.mjs
@@ -97,6 +98,8 @@ Quando l'occhio finisce, l'app spegne le foto mosse e i doppioni meno nitidi, ma
 `src/js/92-fusione.js` lavora sui punti delle immagini, senza la pagina. Ogni foto si allunga sotto le vicine di una striscia larga il 4% del lato corto del foglio; se la foto non ha abbastanza bordo, si ingrandisce al massimo di un quarto, senza perdere la parte importante. Per ogni coppia di foto vicine, la cucitura si cerca riga per riga (programmazione dinamica): costa poco dove le due foto hanno colori e contorni simili, non può entrare nelle parti importanti e torna sul taglio vicino agli incroci. Poi le due foto si dividono in basse frequenze (sfocate) e dettagli: le prime si fondono in una fascia larga, che si stringe fra foto molto diverse, i secondi in una fascia di tre punti. L'accordo dei colori sposta un poco la tinta media di ogni foto verso quella di tutte, senza toccare la luce.
 
 `src/js/95-fiamma.js` prepara le immagini allungate e mette sul foglio il risultato. `prova-morbido.mjs` prova le cuciture su immagini fatte apposta e poi lo stile nell'app.
+
+Questa è la sfumatura stretta. La sfumatura larga e la media (versione 1.1) stanno in `sfumaMorbido`, sempre in `92-fusione.js`. Ogni foto si allunga sotto le vicine per una volta e mezza la banda (9% del lato corto per la larga, 5% per la media, mai più del 40% della casella). Il peso di ogni foto scende dolcemente dal bordo della sua casella verso fuori; al bordo si aggiunge un rumore morbido (`rumoreMorbido`), diverso per ogni collage, che rende il confine mosso. Protagonista e comprimarie hanno una spinta in più. In ogni punto il colore è la media delle foto, pesata. Dentro un ovale attorno alla parte importante la foto pesa quattrocento volte di più, ma solo dentro la sua casella. Dove la foto vera finisce, `specchiaBordi` in `95-fiamma.js` la continua a specchio, e lì pesa un terzo. Si lavora una riga alla volta, così anche l'esportazione grande usa poca memoria. `prova-sfumatura.mjs` prova la sfumatura su immagini fatte apposta e poi la scelta nelle opzioni.
 
 ## Carta e istantanee
 

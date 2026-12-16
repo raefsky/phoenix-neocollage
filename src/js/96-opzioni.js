@@ -1,4 +1,4 @@
-// Le opzioni (tappa 10): formato, quante foto, atmosfera, sfondo, ordine.
+// Le opzioni (tappa 10): formato, quante foto, atmosfera, sfumatura (versione 1.1), sfondo, ordine.
 // Un pannello accanto al foglio. Ogni cambiamento ridisegna subito il collage, senza la fenice.
 // L'app ricorda le scelte finché resta aperta; il progetto «Phoenix» le salverà (tappa 11).
 const pannelloOpzioni = document.getElementById('opzioni');
@@ -41,6 +41,8 @@ function mostraSfondo() {
   const morbido = fiamma.stile === 'morbido';
   gruppoSfondo.disabled = morbido;
   document.getElementById('op-sfondo-nota').hidden = !morbido;
+  document.getElementById('op-sfumatura').disabled = !morbido;
+  document.getElementById('op-sfumatura-nota').hidden = morbido;
 }
 
 // Cambiare il formato, il numero di foto o l'ordine ricompone il collage con lo stesso seme
@@ -99,6 +101,15 @@ sceltaAtmosfera.addEventListener('change', () => {
   annuncia(`${ATMOSFERE[fiamma.opzioni.atmosfera]}.`);
   if (fiamma.collage) disegnaFoglio();
 });
+const nomiSfumatura = { larga: 'Sfumatura larga: le foto si sciolgono l\'una nell\'altra.', media: 'Sfumatura media.', stretta: 'Sfumatura stretta: le foto si toccano lungo una linea.' };
+for (const r of document.querySelectorAll('input[name="op-sfumatura"]')) {
+  r.addEventListener('change', () => {
+    if (!r.checked) return;
+    fiamma.opzioni.sfumatura = r.value;
+    annuncia(nomiSfumatura[r.value]);
+    if (fiamma.collage) disegnaFoglio();
+  });
+}
 const nomiSfondo = { foto: 'Lo sfondo è preso dalle foto.', colore: 'Lo sfondo è un colore.', carta: 'Lo sfondo è una carta.' };
 for (const r of document.querySelectorAll('input[name="op-sfondo"]')) {
   r.addEventListener('change', () => {
@@ -197,6 +208,7 @@ function mostraOpzioni() {
   campoColore.value = o.colore;
   for (const r of document.querySelectorAll('input[name="op-sfondo"]')) r.checked = r.value === o.sfondo;
   for (const r of document.querySelectorAll('input[name="op-ordine"]')) r.checked = r.value === o.ordine;
+  for (const r of document.querySelectorAll('input[name="op-sfumatura"]')) r.checked = r.value === o.sfumatura;
 }
 
 mostraOpzioni();

@@ -250,6 +250,17 @@ await pagina.click('#cmd-altra-cartella');
 await pagina.waitForSelector('#soglia:not([hidden])');
 const nota = await pagina.locator('#soglia-nota').textContent();
 controlla(nota.includes('non ho trovato foto'), 'una cartella senza foto lo dice con calma, e si può sceglierne un\'altra', nota);
+// dalla soglia, chi annulla (o il browser che rifiuta la cartella) non resta senza risposta
+await pagina.evaluate(() => { window.__cartella = ''; });
+await pagina.click('#cmd-apri');
+await pagina.waitForFunction(() => /Nessuna cartella aperta/.test(document.getElementById('soglia-nota').textContent));
+controlla(await pagina.isVisible('#cmd-scegli-foto'), 'se la cartella non si apre, l\'app lo dice e offre «Scegli le foto»');
+// e se il browser dà un errore, si dice con la versione e il nome dell'errore
+await pagina.evaluate(() => { window.__cartella = 'Non c\'è'; });
+await pagina.click('#cmd-apri');
+await pagina.waitForFunction(() => /Non sono riuscito ad aprire la cartella/.test(document.getElementById('soglia-nota').textContent));
+const notaErrore = await pagina.locator('#soglia-nota').textContent();
+controlla(/Phoenix NeoCollage \d+\.\d+\.\d+, NotFoundError/.test(notaErrore), 'un errore del browser si dice con la versione e il suo nome', notaErrore);
 
 // 8. Si legge bene, rispetta il movimento ridotto, sta in una finestra stretta
 await pagina.evaluate(() => { window.__cartella = 'Prova'; });

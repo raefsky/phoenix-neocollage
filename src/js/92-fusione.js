@@ -363,13 +363,75 @@ function luceSfocata(img, raggio) {
 // Dove una foto non ha bordo vero, i suoi dettagli mancano e la luce sfocata si allarga di poco: la vicina prende il posto.
 // tessere: [{ cella, E, img, parte, vera, banda, spinta, rumore, mosso, varia, respiro }]; vera: dove c'è la foto. Si lavora una riga alla volta: poca memoria.
 const DETTAGLI_STRETTI = 0.18; // la fascia dei dettagli, in frazione della fascia della luce
-function sfumaMorbido({ W, H, tessere }) {
+function sfumaMorbido(compito) {
+  const passi = passiSfumatura(compito);
+  let r;
+  while (!(r = passi.next()).done);
+  return r.value;
+}
+// La stessa sfumatura a piccoli pezzi: fra un pezzo e l'altro la pagina respira (la fenice vola, i tasti rispondono).
+// vivo() dice se il lavoro serve ancora; se non serve più, dà null.
+async function sfumaMorbidoPiano(compito, vivo = () => true) {
+  const passi = passiSfumatura(compito);
+  let r, da = performance.now();
+  while (!(r = passi.next()).done) {
+    if (performance.now() - da < 24) continue;
+    await new Promise((fatto) => setTimeout(fatto, 0));
+    if (!vivo()) return null;
+    da = performance.now();
+  }
+  return r.value;
+}
+// L'aiutante: la sfumatura fatta da un lavoratore a parte, sullo stesso computer, mentre la pagina fa volare la fenice.
+// Riceve le foto già ritagliate e le rende fuse; niente esce dal computer. Se il browser non lo permette, si lavora a pezzi qui.
+let aiutanteRotto = false;
+const sorgenteAiutante = () => `${luceSfocata}\n${rumoreMorbido}\n${passiSfumatura}\n${sfumaMorbido}\nconst DETTAGLI_STRETTI = ${DETTAGLI_STRETTI};
+onmessage = (e) => {
+  try {
+    const { W, H, tessere } = e.data;
+    for (const T of tessere) { T.rumore = rumoreMorbido(...T.rumoreDi); T.respiro = T.respiroDi ? rumoreMorbido(...T.respiroDi) : null; }
+    const r = sfumaMorbido({ W, H, tessere });
+    postMessage(r, [r.data.buffer]);
+  } catch (errore) { postMessage({ errore: String(errore) }); }
+};`;
+// Dà la sfumatura, o null se non serve più, o { rifai: true } se l'aiutante si è rotto dopo aver preso le foto.
+async function sfumaInDisparte(compito, vivo = () => true) {
+  if (aiutanteRotto || typeof Worker === 'undefined' || !compito.tessere.every((T) => T.rumoreDi)) return sfumaMorbidoPiano(compito, vivo);
+  let url = null, lavoratore = null;
+  try {
+    url = URL.createObjectURL(new Blob([sorgenteAiutante()], { type: 'text/javascript' }));
+    lavoratore = new Worker(url);
+  } catch {
+    aiutanteRotto = true;
+    if (url) URL.revokeObjectURL(url);
+    return sfumaMorbidoPiano(compito, vivo);
+  }
+  const tessere = compito.tessere.map(({ rumore, respiro, img, ...T }) => ({ ...T, img: { data: img.data, width: img.width, height: img.height } }));
+  let guardia = 0;
+  const risposta = await new Promise((fatto) => {
+    guardia = setInterval(() => { if (!vivo()) fatto(null); }, 100);
+    lavoratore.onmessage = (e) => fatto(e.data);
+    lavoratore.onerror = (e) => { e.preventDefault(); fatto({ errore: e.message || 'errore' }); };
+    try { lavoratore.postMessage({ W: compito.W, H: compito.H, tessere }, tessere.map((T) => T.img.data.buffer)); }
+    catch { fatto({ errore: 'non spedito', intatte: true }); }
+  });
+  clearInterval(guardia);
+  lavoratore.terminate();
+  URL.revokeObjectURL(url);
+  if (!risposta) return null;
+  if (!risposta.errore) return risposta;
+  aiutanteRotto = true;
+  return risposta.intatte ? sfumaMorbidoPiano(compito, vivo) : { rifai: true };
+}
+function* passiSfumatura({ W, H, tessere }) {
   const out = new Uint8ClampedArray(W * H * 4);
   const acc = new Float32Array(W * 13);
   const dolce = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
-  const luci = tessere.map((T) => luceSfocata(T.img, T.banda));
+  const luci = [];
+  for (const T of tessere) { luci.push(luceSfocata(T.img, T.banda)); yield; }
   const l = new Float32Array(4);
   for (let y = 0; y < H; y++) {
+    yield;
     acc.fill(0);
     tessere.forEach((T, n) => {
       const { E, cella: c, img, banda, spinta, rumore, parte, respiro } = T;

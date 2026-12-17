@@ -312,6 +312,7 @@ async function dipingiMorbido(Wp, Hp, immagine, vivo) {
     pezzi.push({
       ...(larga ? {
         vera, banda: larga.banda, spinta: larga.spinta, mosso: larga.mosso, varia: larga.varia,
+        rumoreDi: [semeFoto, larga.banda * larga.passo], respiroDi: larga.varia ? [semeFoto ^ 0x51ed, larga.banda * 3] : null,
         rumore: rumoreMorbido(semeFoto, larga.banda * larga.passo),
         respiro: larga.varia ? rumoreMorbido(semeFoto ^ 0x51ed, larga.banda * 3) : null,
       } : {}),
@@ -323,8 +324,10 @@ async function dipingiMorbido(Wp, Hp, immagine, vivo) {
     });
   }
   if (fiamma.accordo) accordaColori(pezzi);
-  const { data, cuciture } = sfumatura ? sfumaMorbido({ W: Wp, H: Hp, tessere: pezzi }) : cuciMorbido({ W: Wp, H: Hp, tessere: pezzi, margine });
-  if (!vivo()) return null;
+  const fatto = sfumatura ? await sfumaInDisparte({ W: Wp, H: Hp, tessere: pezzi }, vivo) : cuciMorbido({ W: Wp, H: Hp, tessere: pezzi, margine });
+  if (fatto?.rifai) return dipingiMorbido(Wp, Hp, immagine, vivo); // l'aiutante si è rotto: si rifà qui, a pezzi
+  if (!fatto || !vivo()) return null;
+  const { data, cuciture } = fatto;
   return { data: tingi(data, fiamma.opzioni.atmosfera), cuciture };
 }
 

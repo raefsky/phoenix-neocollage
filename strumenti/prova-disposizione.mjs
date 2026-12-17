@@ -190,6 +190,7 @@ controlla(p.every((x) => /^(La protagonista|Una comprimaria|Fa parte del coro), 
 controlla(p.filter((x) => /Sta vicino alle foto dello stesso giorno|I suoi colori somigliano|dà respiro|dentro il collage/.test(x.perche)).length >= 6, 'molte foto dicono una regola del racconto che seguono');
 const stato = await app.locator('#fiamma-stato').textContent();
 controlla(/Il collage è pronto: 12 foto, la protagonista è «tutti insieme»/.test(stato), 'sotto il foglio si dice che il collage è pronto', stato);
+await app.waitForFunction(() => /Il collage è pronto/.test(document.getElementById('annuncio').textContent), null, { timeout: 2000 }).catch(() => {});
 controlla(/Il collage è pronto/.test(await app.locator('#annuncio').textContent()), 'il lettore di schermo sente che il collage è pronto');
 
 // Il disegno: il foglio ha la proporzione giusta, le foto ci sono e sono nitide

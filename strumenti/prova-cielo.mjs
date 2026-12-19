@@ -255,6 +255,27 @@ await pagina.evaluate(() => { window.__cartella = ''; });
 await pagina.click('#cmd-apri');
 await pagina.waitForFunction(() => /Nessuna cartella aperta/.test(document.getElementById('soglia-nota').textContent));
 controlla(await pagina.isVisible('#cmd-scegli-foto'), 'se la cartella non si apre, l\'app lo dice e offre «Scegli le foto»');
+controlla(await pagina.isVisible('#cmd-apri-altro'), 'e offre anche di aprire la stessa cartella in un altro modo');
+{
+  // l'altro modo: la finestra del browser per caricare una cartella (le foto restano sul computer)
+  const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = mkdtempSync(join(tmpdir(), 'phoenix-altro-'));
+  const fotoDir = join(dir, 'Vacanze');
+  (await import('node:fs')).mkdirSync(fotoDir);
+  const png = await pagina.evaluate(() => [0, 1, 2].map((k) => { const c = document.createElement('canvas'); c.width = 64; c.height = 48; const g = c.getContext('2d'); g.fillStyle = ['#c44', '#4a4', '#44c'][k]; g.fillRect(0, 0, 64, 48); return c.toDataURL('image/png').split(',')[1]; }));
+  png.forEach((b, k) => writeFileSync(join(fotoDir, `foto-${k}.png`), Buffer.from(b, 'base64')));
+  const [scelta] = await Promise.all([pagina.waitForEvent('filechooser'), pagina.click('#cmd-apri-altro')]);
+  await scelta.setFiles(fotoDir);
+  await pagina.waitForSelector('#volta:not([hidden])');
+  const conto = await pagina.locator('#volta').textContent();
+  controlla(/3 foto della cartella «Vacanze»/.test(conto), 'con l\'altro modo la cartella si apre e le foto si vedono', conto.slice(0, 80));
+  rmSync(dir, { recursive: true, force: true });
+}
+await pagina.evaluate(() => { window.__cartella = 'Vuota'; });
+await pagina.click('#cmd-altra-cartella');
+await pagina.waitForSelector('#soglia:not([hidden])');
 // e se il browser dà un errore, si dice con la versione e il nome dell'errore
 await pagina.evaluate(() => { window.__cartella = 'Non c\'è'; });
 await pagina.click('#cmd-apri');

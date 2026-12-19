@@ -87,7 +87,7 @@ button { font: inherit; color: inherit; }
 .scheda-versione { color: var(--cenere); }
 .scheda form { margin-top: 1.4rem; text-align: right; }
 .percorso { font-family: ui-monospace, monospace; font-size: .95em; }
-#cmd-scegli-foto { margin-top: .9rem; }
+#cmd-apri-altro, #cmd-scegli-foto { margin-top: .9rem; }
 
 .solo-lettori { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 [hidden] { display: none !important; }
@@ -445,6 +445,7 @@ button { font: inherit; color: inherit; }
   <button type="button" class="tasto-grande" id="cmd-apri">Apri una cartella</button>
   <button type="button" class="tasto" id="cmd-apri-progetto">Apri un progetto</button>
   <p class="soglia-nota" id="soglia-nota" aria-live="polite">Le foto restano sul tuo computer.</p>
+  <button type="button" class="tasto" id="cmd-apri-altro" hidden>Apri la cartella in un altro modo</button>
   <button type="button" class="tasto" id="cmd-scegli-foto" hidden>Scegli le foto</button>
 </main>
 
@@ -642,7 +643,7 @@ button { font: inherit; color: inherit; }
 
 <dialog class="scheda" id="scheda-info" aria-labelledby="titolo-info">
   <h2 id="titolo-info" tabindex="-1">Phoenix NeoCollage</h2>
-  <p class="scheda-versione">Versione 1.3.2</p>
+  <p class="scheda-versione">Versione 1.3.3</p>
   <h3>Come si usa</h3>
   <ol class="scheda-elenco">
     <li><strong>Il cielo.</strong> Apri la cartella delle tue foto: diventano stelle, raccolte in costellazioni. Scegli una costellazione, oppure le stelle una per una. Col mouse puoi anche trascinare un riquadro sopra più stelle.</li>
@@ -1125,7 +1126,13 @@ async function scegliCartella() {
       throw e;
     }
   }
-  // I browser senza showDirectoryPicker scelgono la cartella con il selettore di file
+  return scegliCartellaAltroModo();
+}
+
+// L'altro modo: la finestra del browser per caricare una cartella. Serve ai browser senza showDirectoryPicker,
+// e a Edge e Chrome quando non vogliono aprire una cartella (per esempio dentro Download).
+// Il browser chiede se «caricare» i file: restano comunque sul computer, perché l'app non ha nessun server.
+function scegliCartellaAltroModo() {
   return new Promise((ok) => {
     const scelta = document.createElement('input');
     scelta.type = 'file'; scelta.multiple = true; scelta.webkitdirectory = true;
@@ -1663,6 +1670,13 @@ const annuncia = (testo) => { annuncio.textContent = ''; setTimeout(() => { annu
 const foto1 = (n, una, tante) => (n === 1 ? una : tante.replace('#', n));
 
 const tastoFotoSciolte = document.getElementById('cmd-scegli-foto');
+const tastoApriAltro = document.getElementById('cmd-apri-altro');
+// Le altre strade, quando la cartella non si apre: la stessa cartella in un altro modo, o le foto una per una
+function altreStrade(si) { tastoFotoSciolte.hidden = !si; tastoApriAltro.hidden = !si || !window.showDirectoryPicker; }
+tastoApriAltro.addEventListener('click', async () => {
+  const scelta = await scegliCartellaAltroModo();
+  if (scelta) await caricaCartellaSenzaSilenzi(scelta);
+});
 tastoFotoSciolte.addEventListener('click', async () => {
   const scelta = await scegliFotoSciolte();
   if (scelta) await caricaCartellaSenzaSilenzi(scelta);
@@ -1676,15 +1690,15 @@ async function apriCartella() {
     mostraSoglia(e.name === 'NotAllowedError'
       ? 'Il browser non mi ha dato il permesso di leggere la cartella. Riprova e scegli «Visualizza file».'
       : `Non sono riuscito ad aprire la cartella. Riprova, oppure scegline un'altra. ${dettaglioErrore(e)}`);
-    tastoFotoSciolte.hidden = false;
+    altreStrade(true);
     return;
   }
   // Nessuna cartella: chiusa la finestra, o il browser non l'ha voluta aprire. Mai il silenzio: si dice che cosa fare.
   // (dal cielo già aperto, chi annulla resta dov'era)
   if (!scelta) {
     if (!volta.hidden) return;
-    mostraSoglia('Nessuna cartella aperta. Se il browser ha detto che la cartella non si può aprire (succede con Download, Documenti o Desktop interi), metti le foto in una cartella tua, lì dentro, e scegli quella. Oppure usa «Scegli le foto», qui sotto.');
-    tastoFotoSciolte.hidden = false;
+    mostraSoglia('Nessuna cartella aperta. A volte Edge e Chrome non vogliono aprire una cartella, per esempio dentro Download. Prova con «Apri la cartella in un altro modo», qui sotto: scegli la stessa cartella, e il browser chiede se caricare i file. Le foto restano comunque sul tuo computer. Oppure usa «Scegli le foto».');
+    altreStrade(true);
     return;
   }
   await caricaCartellaSenzaSilenzi(scelta);
@@ -1696,7 +1710,7 @@ async function caricaCartellaSenzaSilenzi(scelta) {
   try { return await caricaCartella(scelta); } catch (e) {
     document.getElementById('cmd-apri').disabled = false;
     mostraSoglia(`Qualcosa si è rotto mentre guardavo le foto. Riprova, oppure usa «Scegli le foto», qui sotto. ${dettaglioErrore(e)}`);
-    tastoFotoSciolte.hidden = false;
+    altreStrade(true);
     return false;
   }
 }
@@ -1704,10 +1718,10 @@ async function caricaCartellaSenzaSilenzi(scelta) {
 // Guarda le foto di una cartella scelta (o di un progetto portatile) e mostra il cielo.
 // Torna true se il cielo c'è.
 async function caricaCartella(scelta) {
-  tastoFotoSciolte.hidden = true;
+  altreStrade(false);
   if (!scelta.file.length) {
     mostraSoglia(fraseSenzaFoto(scelta));
-    tastoFotoSciolte.hidden = false;
+    altreStrade(true);
     return false;
   }
   mostraSoglia(`Sto guardando le foto: 0 di ${scelta.file.length}.`);
@@ -1719,7 +1733,7 @@ async function caricaCartella(scelta) {
   tasto.disabled = false;
   if (!foto.length) {
     mostraSoglia(scelta.sciolte ? 'Le foto che hai scelto non si aprono. Prova con altre.' : `Le foto della cartella «${scelta.nome}» non si aprono. Prova con un'altra, oppure con «Scegli le foto».`);
-    tastoFotoSciolte.hidden = false;
+    altreStrade(true);
     return false;
   }
   for (const f of cielo.foto) URL.revokeObjectURL(f.miniatura);
@@ -4782,7 +4796,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && volo.att
 // I salvataggi dopo il primo aggiornano lo stesso file. Dove il browser non sa scrivere nelle
 // cartelle, il file si scarica. Aprendo una cartella con un progetto, l'app chiede se riaprirlo.
 const FORMATO_PROGETTO = 1;
-const VERSIONE_APP = '1.3.2';
+const VERSIONE_APP = '1.3.3';
 const progetto = { file: null, nome: '', firma: null, salvando: false, portatile: false, inAttesa: null };
 const schedaProgetti = document.getElementById('scheda-progetti');
 const elencoProgetti = document.getElementById('elenco-progetti');

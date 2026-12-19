@@ -21,7 +21,7 @@ const foto1 = (n, una, tante) => (n === 1 ? una : tante.replace('#', n));
 const tastoFotoSciolte = document.getElementById('cmd-scegli-foto');
 tastoFotoSciolte.addEventListener('click', async () => {
   const scelta = await scegliFotoSciolte();
-  if (scelta) await caricaCartella(scelta);
+  if (scelta) await caricaCartellaSenzaSilenzi(scelta);
 });
 
 async function apriCartella() {
@@ -29,14 +29,32 @@ async function apriCartella() {
   try {
     scelta = await scegliCartella();
   } catch (e) {
-    mostraSoglia('');
-    sogliaNota.textContent = e.name === 'NotAllowedError'
+    mostraSoglia(e.name === 'NotAllowedError'
       ? 'Il browser non mi ha dato il permesso di leggere la cartella. Riprova e scegli «Visualizza file».'
-      : 'Non sono riuscito ad aprire la cartella. Riprova, oppure scegline un\'altra.';
+      : `Non sono riuscito ad aprire la cartella. Riprova, oppure scegline un'altra. ${dettaglioErrore(e)}`);
+    tastoFotoSciolte.hidden = false;
     return;
   }
-  if (!scelta) return;
-  await caricaCartella(scelta);
+  // Nessuna cartella: chiusa la finestra, o il browser non l'ha voluta aprire. Mai il silenzio: si dice che cosa fare.
+  // (dal cielo già aperto, chi annulla resta dov'era)
+  if (!scelta) {
+    if (!volta.hidden) return;
+    mostraSoglia('Nessuna cartella aperta. Se il browser ha detto che la cartella non si può aprire (succede con Download, Documenti o Desktop interi), metti le foto in una cartella tua, lì dentro, e scegli quella. Oppure usa «Scegli le foto», qui sotto.');
+    tastoFotoSciolte.hidden = false;
+    return;
+  }
+  await caricaCartellaSenzaSilenzi(scelta);
+}
+
+// Se qualcosa si rompe mentre si guardano le foto, lo si dice: con la versione e il nome dell'errore, per capire che cosa è successo
+const dettaglioErrore = (e) => `(Phoenix NeoCollage ${VERSIONE_APP}, ${e?.name || 'errore'}: ${String(e?.message || e).slice(0, 120)})`;
+async function caricaCartellaSenzaSilenzi(scelta) {
+  try { return await caricaCartella(scelta); } catch (e) {
+    document.getElementById('cmd-apri').disabled = false;
+    mostraSoglia(`Qualcosa si è rotto mentre guardavo le foto. Riprova, oppure usa «Scegli le foto», qui sotto. ${dettaglioErrore(e)}`);
+    tastoFotoSciolte.hidden = false;
+    return false;
+  }
 }
 
 // Guarda le foto di una cartella scelta (o di un progetto portatile) e mostra il cielo.

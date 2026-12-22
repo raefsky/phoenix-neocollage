@@ -104,3 +104,23 @@
   .tavolo > .banco { flex: none; height: max(16rem, 72vh); }
   .opzioni { width: auto; max-height: none; overflow: visible; border-left: 0; border-top: 1px solid rgba(255, 198, 90, .25); }
 }
+
+/* La bottega (B1): il menu dei ritocchi su una foto, e il fermaglio */
+.tessera { cursor: pointer; }
+.tessera.ferma::before {
+  content: ''; position: absolute; top: 6px; left: 10px; width: 10px; height: 26px; pointer-events: none;
+  border: 2.5px solid var(--oro); border-radius: 6px 6px 7px 7px; box-shadow: 0 0 0 1.5px rgba(20, 14, 12, .8), 0 2px 6px rgba(0, 0, 0, .6);
+}
+.tessera.ferma::after {
+  content: ''; position: absolute; top: 12px; left: 14.5px; width: 0; height: 14px; pointer-events: none;
+  border-left: 2.5px solid var(--oro);
+}
+.fiamma > .ritocco {
+  position: fixed; z-index: 6; display: flex; flex-direction: column; gap: .45rem; max-width: 17rem; padding: .7rem .8rem;
+  background: rgba(26, 20, 18, .97); color: var(--pergamena); border: 1px solid rgba(255, 198, 90, .65);
+  border-radius: 10px; box-shadow: 0 6px 24px rgba(0, 0, 0, .6);
+}
+.fiamma > .ritocco[hidden] { display: none; }
+.ritocco-titolo { margin: 0 0 .1rem; color: var(--oro); font-weight: 500; }
+.ritocco-nota { margin: 0; color: var(--cenere); font-size: .9rem; line-height: 1.35; }
+.rimetti-elenco { display: flex; flex-wrap: wrap; gap: .4rem; }

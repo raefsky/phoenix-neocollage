@@ -29,6 +29,17 @@ function generatore(seme) {
   };
 }
 
+// ---- Il ritaglio: quale parte della foto entra nella casella (c, in misure vere), con la parte importante dentro
+function ritaglioFoto(e, c) {
+  const ac = c.w / c.h, af = e.w / e.h;
+  let uw = 1, vh = 1;
+  if (ac < af) uw = ac / af; else vh = af / ac;
+  const p = e.parte || { x: 0.5 - uw / 2, y: 0.5 - vh / 2, w: uw, h: vh };
+  const centra = (lato, inizio, misura) => Math.max(0, Math.min(1 - lato, inizio + misura / 2 - lato / 2));
+  // se la parte importante sta tutta dentro, la si tiene con un po' di respiro attorno
+  return { x: centra(uw, p.x, p.w), y: centra(vh, p.y, p.h), w: uw, h: vh };
+}
+
 // elementi: [{ id, w, h, ruolo, parte, sguardo, giorno, colore, ricchezza }]
 //   parte: la parte importante {x, y, w, h} in frazioni della foto, o null;
 //   parteForte: se la parte importante sono persone o animali, che non si tagliano mai
@@ -70,16 +81,7 @@ function componiCollage(elementi, { proporzione = 1.5, seme = 1, giri = 14000, o
   };
   const nodi = (nodo, elenco = []) => { elenco.push(nodo); if (nodo.foto === undefined) { nodi(nodo.a, elenco); nodi(nodo.b, elenco); } return elenco; };
 
-  // ---- Il ritaglio: quale parte della foto entra nella casella, con la parte importante dentro
-  const ritaglio = (e, c) => {
-    const ac = c.w / c.h, af = e.w / e.h;
-    let uw = 1, vh = 1;
-    if (ac < af) uw = ac / af; else vh = af / ac;
-    const p = e.parte || { x: 0.5 - uw / 2, y: 0.5 - vh / 2, w: uw, h: vh };
-    const centra = (lato, inizio, misura) => Math.max(0, Math.min(1 - lato, inizio + misura / 2 - lato / 2));
-    // se la parte importante sta tutta dentro, la si tiene con un po' di respiro attorno
-    return { x: centra(uw, p.x, p.w), y: centra(vh, p.y, p.h), w: uw, h: vh };
-  };
+  const ritaglio = ritaglioFoto;
 
   // ---- Il costo: più è basso, meglio la disposizione segue le regole
   const terzi = [[A / 3, 1 / 3], [2 * A / 3, 1 / 3], [A / 3, 2 / 3], [2 * A / 3, 2 / 3]];
@@ -212,4 +214,169 @@ function componiCollage(elementi, { proporzione = 1.5, seme = 1, giri = 14000, o
     motivi: { ...voci[i], vicine: (voci[i].vicine || []).map((v) => ({ id: elementi[v.j].id, stessoGiorno: elementi[v.j].giorno === e.giorno, colori: v.dc, ricchezza: elementi[v.j].ricchezza })) },
   }));
   return { tessere, costo: c, seme };
+}
+
+
+// ---- La bottega (B1): il fermaglio, togli e rimetti.
+// Un collage è sempre fatto di tagli: il foglio in due, ogni parte in due, e così via.
+// Dalle tessere si ritrovano i tagli (l'albero); togliere una foto lascia il suo posto alla vicina,
+// rimetterla divide in due il posto più grande; il fermaglio tiene i tagli attorno alle foto ferme e rifà solo il resto.
+
+// I tagli, ritrovati dalle tessere (in frazioni del foglio). Torna null se le tessere non vengono da tagli.
+function alberoDaTessere(tessere) {
+  const eps = 1e-6;
+  const giu = (elenco, box) => {
+    if (elenco.length === 1) return { foto: elenco[0].id };
+    for (const [taglio, pos, lato, x, w] of [['v', 'x', 'w', box.x, box.w], ['o', 'y', 'h', box.y, box.h]]) {
+      const tagli = [...new Set(elenco.map((t) => t[pos] + t[lato]))].filter((c) => c > x + eps && c < x + w - eps).sort((a, b) => a - b);
+      for (const c of tagli) {
+        if (!elenco.every((t) => t[pos] + t[lato] <= c + eps || t[pos] >= c - eps)) continue;
+        const a = elenco.filter((t) => t[pos] + t[lato] <= c + eps), b = elenco.filter((t) => t[pos] >= c - eps);
+        const f = (c - x) / w;
+        const boxA = taglio === 'v' ? { ...box, w: box.w * f } : { ...box, h: box.h * f };
+        const boxB = taglio === 'v' ? { ...box, x: c, w: box.w * (1 - f) } : { ...box, y: c, h: box.h * (1 - f) };
+        const na = giu(a, boxA), nb = giu(b, boxB);
+        if (!na || !nb) return null;
+        return { taglio, f, a: na, b: nb };
+      }
+    }
+    return null;
+  };
+  return tessere.length ? giu(tessere, { x: 0, y: 0, w: 1, h: 1 }) : null;
+}
+
+// Dove sta ogni foto, seguendo i tagli: Map id → { x, y, w, h } in frazioni del foglio
+function disponiAlbero(albero, box = { x: 0, y: 0, w: 1, h: 1 }, posti = new Map()) {
+  if (albero.foto !== undefined) { posti.set(albero.foto, box); return posti; }
+  const f = albero.f;
+  if (albero.taglio === 'v') {
+    disponiAlbero(albero.a, { ...box, w: box.w * f }, posti);
+    disponiAlbero(albero.b, { ...box, x: box.x + box.w * f, w: box.w * (1 - f) }, posti);
+  } else {
+    disponiAlbero(albero.a, { ...box, h: box.h * f }, posti);
+    disponiAlbero(albero.b, { ...box, y: box.y + box.h * f, h: box.h * (1 - f) }, posti);
+  }
+  return posti;
+}
+
+// Perché ogni foto sta lì, per le tessere sistemate a mano: le stesse voci che dà la disposizione
+function motiviDi(elementi, posti, A) {
+  const terzi = [[1 / 3, 1 / 3], [2 / 3, 1 / 3], [1 / 3, 2 / 3], [2 / 3, 2 / 3]];
+  const voci = new Map();
+  for (const e of elementi) {
+    const k = posti.get(e.id), t = ritaglioFoto(e, { w: k.w * A, h: k.h });
+    const v = { tenuto: t.w * t.h, taglio: t, vicine: [] };
+    if (e.parte) v.parteIntera = Math.max(0, e.parte.w - t.w) + Math.max(0, e.parte.h - t.h) === 0;
+    const p = e.parte || { x: 0, y: 0, w: 1, h: 1 };
+    const cx = k.x + ((p.x + p.w / 2 - t.x) / t.w) * k.w, cy = k.y + ((p.y + p.h / 2 - t.y) / t.h) * k.h;
+    if (e.ruolo === 'protagonista') v.puntoForte = Math.min(...terzi.map(([x, y]) => Math.hypot((x - cx) * A, y - cy))) < 0.12;
+    if (e.sguardo) { const fx = k.x + ((e.sguardo.x - t.x) / t.w) * k.w; v.sguardoDentro = e.sguardo.verso > 0 ? fx <= 0.42 : fx >= 0.58; }
+    voci.set(e.id, v);
+  }
+  const eps = 1e-6;
+  for (const ea of elementi) {
+    for (const eb of elementi) {
+      if (ea === eb) continue;
+      const a = posti.get(ea.id), b = posti.get(eb.id);
+      let l = 0;
+      if (Math.abs(a.x + a.w - b.x) < eps || Math.abs(b.x + b.w - a.x) < eps) l = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+      else if (Math.abs(a.y + a.h - b.y) < eps || Math.abs(b.y + b.h - a.y) < eps) l = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+      if (l <= eps) continue;
+      const dc = Math.hypot(ea.colore[0] - eb.colore[0], ea.colore[1] - eb.colore[1], ea.colore[2] - eb.colore[2]) / 441;
+      voci.get(ea.id).vicine.push({ id: eb.id, stessoGiorno: ea.giorno === eb.giorno, colori: dc, ricchezza: eb.ricchezza });
+    }
+  }
+  return voci;
+}
+
+// Le tessere da un albero: ogni foto al suo posto, con il suo ritaglio e il perché
+function tessereDaAlbero(albero, elementi, A) {
+  const posti = disponiAlbero(albero), voci = motiviDi(elementi, posti, A);
+  return elementi.map((e) => { const k = posti.get(e.id), v = voci.get(e.id); return { id: e.id, x: k.x, y: k.y, w: k.w, h: k.h, taglio: v.taglio, motivi: v }; });
+}
+
+// Togliere una foto: il suo posto va alla vicina con cui era stata tagliata
+function senzaFoglia(albero, id) {
+  if (albero.foto !== undefined) return albero.foto === id ? null : albero;
+  const a = senzaFoglia(albero.a, id), b = senzaFoglia(albero.b, id);
+  if (!a) return b;
+  if (!b) return a;
+  return { ...albero, a, b };
+}
+
+// Rimettere una foto: divide in due il posto più grande fra quelli non fermi, lungo il lato lungo
+function conFoglia(albero, id, fermi, A) {
+  const posti = disponiAlbero(albero);
+  let scelta = null, grande = -1;
+  for (const [k, p] of posti) if (!fermi.has(k) && p.w * p.h > grande) { grande = p.w * p.h; scelta = k; }
+  if (scelta === null) for (const [k, p] of posti) if (p.w * p.h > grande) { grande = p.w * p.h; scelta = k; }
+  const largo = posti.get(scelta).w * A >= posti.get(scelta).h;
+  const giu = (nodo) => {
+    if (nodo.foto !== undefined) return nodo.foto === scelta ? { taglio: largo ? 'v' : 'o', f: 0.5, a: { foto: scelta }, b: { foto: id } } : nodo;
+    return { ...nodo, a: giu(nodo.a), b: giu(nodo.b) };
+  };
+  return giu(albero);
+}
+
+// Un collage nuovo che tiene ferme alcune foto: i tagli attorno a loro restano, il resto del foglio si rifà.
+// vecchie: le tessere di prima; fermi: Set di id. Torna { tessere, seme }.
+function componiConFermi(elementi, regole, vecchie, fermi) {
+  const ids = new Set(elementi.map((e) => e.id));
+  const ferme = new Set([...fermi].filter((id) => ids.has(id) && vecchie.some((t) => t.id === id)));
+  const albero = ferme.size && ferme.size < elementi.length ? alberoDaTessere(vecchie) : null;
+  if (!albero) return componiCollage(elementi, regole);
+  const A = regole.proporzione;
+  // lo scheletro: i tagli che portano alle foto ferme; tutto il resto diventa un posto libero
+  const contiene = (n) => (n.foto !== undefined ? ferme.has(n.foto) : contiene(n.a) || contiene(n.b));
+  const scheletro = (n) => {
+    if (!contiene(n)) return { libero: true };
+    if (n.foto !== undefined) return { foto: n.foto };
+    return { taglio: n.taglio, f: n.f, a: scheletro(n.a), b: scheletro(n.b) };
+  };
+  let s = scheletro(albero);
+  const liberi = (n, box, elenco = []) => {
+    if (n.libero) { n.box = box; elenco.push(n); return elenco; }
+    if (n.foto !== undefined) return elenco;
+    const f = n.f;
+    if (n.taglio === 'v') { liberi(n.a, { ...box, w: box.w * f }, elenco); liberi(n.b, { ...box, x: box.x + box.w * f, w: box.w * (1 - f) }, elenco); }
+    else { liberi(n.a, { ...box, h: box.h * f }, elenco); liberi(n.b, { ...box, y: box.y + box.h * f, h: box.h * (1 - f) }, elenco); }
+    return elenco;
+  };
+  const caso = generatore(regole.seme ^ 0x5bd1e995);
+  const sciolte = elementi.filter((e) => !ferme.has(e.id));
+  // quanto foglio vorrebbe ogni foto libera: la protagonista di più, le comprimarie il doppio del coro
+  const voglia = (e) => (e.ruolo === 'protagonista' ? 3 : e.ruolo === 'comprimaria' ? 2 : 1) * (0.9 + 0.2 * caso());
+  let posti = liberi(s, { x: 0, y: 0, w: 1, h: 1 });
+  // se le foto libere sono meno dei posti, i posti più piccoli si chiudono: la loro vicina si allarga
+  while (posti.length > sciolte.length) {
+    const piccolo = posti.reduce((m, p) => (p.box.w * p.box.h < m.box.w * m.box.h ? p : m));
+    const chiudi = (n) => {
+      if (n.foto !== undefined || n.libero) return n;
+      if (n.a === piccolo) return n.b;
+      if (n.b === piccolo) return n.a;
+      return { ...n, a: chiudi(n.a), b: chiudi(n.b) };
+    };
+    s = chiudi(s);
+    posti = liberi(s, { x: 0, y: 0, w: 1, h: 1 });
+  }
+  // le foto libere nei posti: prima una per posto (le più grandi nei posti più grandi), poi dove manca più foglio
+  const ordinate = sciolte.map((e) => ({ e, v: voglia(e) })).sort((a, b) => b.v - a.v);
+  const totV = ordinate.reduce((a, x) => a + x.v, 0), totA = posti.reduce((a, p) => a + p.box.w * p.box.h, 0);
+  const perArea = [...posti].sort((a, b) => b.box.w * b.box.h - a.box.w * a.box.h);
+  for (const p of posti) { p.foto = []; p.v = 0; }
+  ordinate.forEach((x, k) => {
+    const p = k < perArea.length ? perArea[k]
+      : posti.reduce((m, q) => ((q.box.w * q.box.h) / totA - q.v / totV > (m.box.w * m.box.h) / totA - m.v / totV ? q : m));
+    p.foto.push(x.e); p.v += x.v;
+  });
+  // ogni posto libero si compone da sé, con le stesse regole, e si rimette nel foglio
+  const tessere = [];
+  posti.forEach((p, k) => {
+    const sotto = componiCollage(p.foto, { ...regole, proporzione: (p.box.w * A) / p.box.h, seme: (regole.seme + Math.imul(k + 1, 0x9e3779b1)) >>> 0, giri: Math.max(2000, Math.round((regole.giri || 14000) * p.foto.length / elementi.length)) });
+    for (const t of sotto.tessere) tessere.push({ id: t.id, x: p.box.x + t.x * p.box.w, y: p.box.y + t.y * p.box.h, w: t.w * p.box.w, h: t.h * p.box.h });
+  });
+  for (const [id, box] of disponiAlbero(albero)) if (ferme.has(id)) tessere.push({ id, ...box });
+  // i tagli di tutto il foglio, per il perché e per i ritocchi che verranno
+  const tutto = alberoDaTessere(tessere);
+  return { tessere: tutto ? tessereDaAlbero(tutto, elementi, A) : tessere, seme: regole.seme, costo: 0 };
 }

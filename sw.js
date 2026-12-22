@@ -1,7 +1,7 @@
-// Phoenix NeoCollage, versione 1.3.4 (c49922574b59)
+// Phoenix NeoCollage, versione 1.4.0 (361935da65b6)
 // Tiene una copia dell'app nel browser, così funziona anche senza internet.
 // Le foto non passano mai di qui.
-const CASSETTO = 'phoenix-c49922574b59';
+const CASSETTO = 'phoenix-361935da65b6';
 const FILE_APP = [
   "./",
   "index.html",

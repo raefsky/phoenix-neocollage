@@ -158,3 +158,10 @@ La frase del lavoro sta in `95-fiamma.js`: `inizioLavoro` all'inizio di ogni dis
 ## Il riquadro nel cielo
 
 In `70-volta.js`, un `pointerdown` col mouse sul cielo vuoto (non su una stella, un tasto o un campo) ricorda il punto di partenza. Dopo sei punti di movimento il cielo cattura il puntatore e disegna `.riquadro-scelta`; le stelle col centro dentro il riquadro prendono la classe `nel-riquadro`. Al `pointerup` quelle stelle si scelgono, oppure si tolgono se erano già tutte scelte, e il lettore di schermo sente quante sono. Il clic che segue un trascinamento non conta. Col dito non parte nessun riquadro, così il cielo scorre come prima. `prova-cielo.mjs` lo prova col mouse.
+
+## La bottega
+
+Un collage è sempre fatto di tagli: il foglio in due, ogni parte in due, e così via. In `90-disposizione.js`, `alberoDaTessere` ritrova i tagli dalle tessere, e `disponiAlbero` rimette ogni foto al suo posto seguendoli. `senzaFoglia` toglie una foto: il suo posto va alla vicina con cui era stata tagliata. `conFoglia` rimette una foto dividendo in due il posto più grande che non è fermo. `componiConFermi` tiene i tagli che portano alle foto ferme, lascia liberi gli altri pezzi del foglio, dà a ciascuno le sue foto e li compone con `componiCollage`; se le foto libere sono meno dei pezzi, i pezzi più piccoli si chiudono. `tessereDaAlbero` e `motiviDi` danno le tessere con il ritaglio e il perché.
+
+Il menu sta in `96b-bottega.js`; le foto ferme e quelle tolte stanno in `fiamma.bottega`, e il progetto le salva nella voce `bottega`. `prova-bottega.mjs` prova i calcoli da soli e poi il menu nell'app, col mouse e con la tastiera.
+

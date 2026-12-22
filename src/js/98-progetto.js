@@ -13,6 +13,7 @@ const elencoProgetti = document.getElementById('elenco-progetti');
 
 function nuovaCartellaPerIlProgetto() {
   progetto.file = null; progetto.nome = ''; progetto.firma = null; progetto.portatile = false;
+  fiamma.bottega = { fermi: new Set(), tolte: new Set() };
 }
 
 // ---- Ciò che il progetto ricorda
@@ -45,6 +46,7 @@ function nucleoDelProgetto() {
     protagonista: indice.has(cenere.protagonista) ? indice.get(cenere.protagonista) : null,
     stile: fiamma.stile, accordo: fiamma.accordo, opzioni: { ...fiamma.opzioni },
     collage: collageNelFile(fiamma.collage, indice),
+    bottega: { fermi: tra(fiamma.bottega.fermi), tolte: tra(fiamma.bottega.tolte) },
   };
 }
 const firmaProgetto = () => JSON.stringify(nucleoDelProgetto());
@@ -248,6 +250,7 @@ async function riapriProgetto(p) {
   fiamma.stile = STILI.includes(d.stile) ? d.stile : 'morbido';
   for (const r of document.querySelectorAll('input[name="stile"]')) r.checked = r.value === fiamma.stile;
   fiamma.accordo = !!d.accordo;
+  fiamma.bottega = { fermi: new Set(ids(d.bottega?.fermi)), tolte: new Set(ids(d.bottega?.tolte)) };
   tastoAccordo.setAttribute('aria-pressed', String(fiamma.accordo));
   // i progetti fatti prima della versione 1.1 restano com'erano: sfumatura stretta
   fiamma.opzioni = { ...fiamma.opzioni, sfumatura: 'stretta', bordi: 'mossi', ...(d.opzioni || {}) };

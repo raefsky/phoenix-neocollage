@@ -157,6 +157,13 @@
   </aside>
   </div>
   <p class="nuvola" id="nuvola" hidden aria-hidden="true"></p>
+  <div class="ritocco" id="ritocco" role="group" aria-labelledby="ritocco-titolo" hidden>
+    <p class="ritocco-titolo" id="ritocco-titolo"></p>
+    <button type="button" class="tasto" id="cmd-ferma">Ferma qui</button>
+    <button type="button" class="tasto" id="cmd-togli">Togli dal collage</button>
+    <p class="ritocco-nota" id="ritocco-nota" hidden></p>
+    <button type="button" class="tasto" id="cmd-chiudi-ritocco">Chiudi</button>
+  </div>
   <div class="scelta fiamma-piede">
     <p class="fiamma-stato" id="fiamma-stato"></p>
     <div class="conferma" id="conferma-portatile" role="group" aria-labelledby="conferma-portatile-testo" hidden>
@@ -187,6 +194,11 @@
       <button type="button" class="tasto-pieno" id="cmd-esporta-si">Esporta</button>
       <button type="button" class="tasto" id="cmd-esporta-no">Annulla</button>
     </div>
+    <div class="conferma" id="pannello-rimetti" role="group" aria-labelledby="rimetti-testo" hidden>
+      <p id="rimetti-testo">Quale foto rimetto nel collage?</p>
+      <div class="rimetti-elenco" id="rimetti-elenco"></div>
+      <button type="button" class="tasto" id="cmd-rimetti-no">Annulla</button>
+    </div>
     <fieldset class="stili">
       <legend class="solo-lettori">Stile</legend>
       <label><input type="radio" name="stile" value="morbido" checked><span>Morbido</span></label>
@@ -199,6 +211,7 @@
     <button type="button" class="tasto" id="cmd-esporta" aria-expanded="false" aria-controls="pannello-esporta">Esporta</button>
     <button type="button" class="tasto" id="cmd-salva" aria-keyshortcuts="Control+S">Salva il progetto</button>
     <button type="button" class="tasto" id="cmd-salva-portatile">Salva portatile</button>
+    <button type="button" class="tasto" id="cmd-rimetti" aria-expanded="false" aria-controls="pannello-rimetti" hidden>Rimetti una foto</button>
     <button type="button" class="tasto" id="cmd-torna-cenere">Torna alla cenere</button>
     <button type="button" class="tasto-pieno" id="cmd-altra-fiamma">Un'altra fiamma</button>
   </div>

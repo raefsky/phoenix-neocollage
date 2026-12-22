@@ -17,7 +17,8 @@ const fiamma = {
   stampa: [],
   // la bottega (B1): le foto ferme con il fermaglio, e quelle tolte dal collage
   // ritoccato: il collage è stato cambiato a mano (B2), e cambiando formato si tengono i ritocchi
-  bottega: { fermi: new Set(), tolte: new Set(), ritoccato: false },
+  // parti: le parti importanti ridisegnate a mano (B3), id → { x, y, w, h } in frazioni della foto
+  bottega: { fermi: new Set(), tolte: new Set(), ritoccato: false, parti: new Map() },
 };
 const proporzioneFoglio = () => proporzioneDi(fiamma.opzioni);
 
@@ -38,7 +39,8 @@ function elementoDi(b, mediana, protagonista) {
   return {
     id: f.id, w: f.w, h: f.h,
     ruolo: b === protagonista ? 'protagonista' : b.ruolo === 'comprimaria' ? 'comprimaria' : 'coro',
-    parte: r?.parte || null, parteForte: forte, sguardo,
+    // la parte importante: quella ridisegnata a mano nella bottega (B3), se c'è, altrimenti quella dell'occhio
+    parte: fiamma.bottega.parti.get(f.id) || r?.parte || null, parteForte: forte, sguardo,
     giorno: chiaveGiorno(f.data), colore: f.colore, ricchezza, tempo: f.data?.getTime?.() ?? 0,
   };
 }

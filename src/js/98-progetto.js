@@ -13,7 +13,7 @@ const elencoProgetti = document.getElementById('elenco-progetti');
 
 function nuovaCartellaPerIlProgetto() {
   progetto.file = null; progetto.nome = ''; progetto.firma = null; progetto.portatile = false;
-  fiamma.bottega = { fermi: new Set(), tolte: new Set(), ritoccato: false };
+  fiamma.bottega = { fermi: new Set(), tolte: new Set(), ritoccato: false, parti: new Map() };
 }
 
 // ---- Ciò che il progetto ricorda
@@ -46,7 +46,8 @@ function nucleoDelProgetto() {
     protagonista: indice.has(cenere.protagonista) ? indice.get(cenere.protagonista) : null,
     stile: fiamma.stile, accordo: fiamma.accordo, opzioni: { ...fiamma.opzioni },
     collage: collageNelFile(fiamma.collage, indice),
-    bottega: { fermi: tra(fiamma.bottega.fermi), tolte: tra(fiamma.bottega.tolte), ritoccato: fiamma.bottega.ritoccato },
+    bottega: { fermi: tra(fiamma.bottega.fermi), tolte: tra(fiamma.bottega.tolte), ritoccato: fiamma.bottega.ritoccato,
+      parti: [...fiamma.bottega.parti].filter(([id]) => indice.has(id)).map(([id, p]) => [indice.get(id), p]).sort((a, b) => a[0] - b[0]) },
   };
 }
 const firmaProgetto = () => JSON.stringify(nucleoDelProgetto());
@@ -250,7 +251,8 @@ async function riapriProgetto(p) {
   fiamma.stile = STILI.includes(d.stile) ? d.stile : 'morbido';
   for (const r of document.querySelectorAll('input[name="stile"]')) r.checked = r.value === fiamma.stile;
   fiamma.accordo = !!d.accordo;
-  fiamma.bottega = { fermi: new Set(ids(d.bottega?.fermi)), tolte: new Set(ids(d.bottega?.tolte)), ritoccato: !!d.bottega?.ritoccato };
+  fiamma.bottega = { fermi: new Set(ids(d.bottega?.fermi)), tolte: new Set(ids(d.bottega?.tolte)), ritoccato: !!d.bottega?.ritoccato,
+    parti: new Map((d.bottega?.parti || []).filter(([i]) => idDi[i] != null).map(([i, p]) => [idDi[i], p])) };
   tastoAccordo.setAttribute('aria-pressed', String(fiamma.accordo));
   // i progetti fatti prima della versione 1.1 restano com'erano: sfumatura stretta
   fiamma.opzioni = { ...fiamma.opzioni, sfumatura: 'stretta', bordi: 'mossi', ...(d.opzioni || {}) };

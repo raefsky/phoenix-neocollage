@@ -49,9 +49,12 @@ function mostraSfondo() {
 }
 
 // Cambiare il formato, il numero di foto o l'ordine ricompone il collage con lo stesso seme
+// (la frase si ricorda fino alla fine del disegno: se arriva l'avviso per la stampa, si dicono insieme, e l'una non copre l'altra)
+let fraseOpzione = '';
 function ricomponi(frase) {
   if (!fiamma.collage) return;
   nascondiNuvola();
+  fraseOpzione = frase || '';
   componiFiamma({ nuova: false });
   if (frase) annuncia(frase);
 }
@@ -183,6 +186,8 @@ let ultimoAvviso = '';
 let misuraProposta = null;
 function dopoIlDisegno() {
   const o = fiamma.opzioni, l = latiDelFoglio(o);
+  const detta = fraseOpzione;
+  fraseOpzione = '';
   const esito = l.cm && fiamma.stampa.length ? controllaStampa(fiamma.stampa, { larghezzaCm: l.w, dpi: o.dpi }) : null;
   if (!esito || !esito.deboli.length) {
     avvisoStampa.hidden = true; misuraProposta = null; ultimoAvviso = '';
@@ -202,7 +207,7 @@ function dopoIlDisegno() {
   avvisoStampa.hidden = false;
   foglio.dataset.stampa = `deboli ${esito.deboli.length} ${esito.minimo}`;
   const chiave = `${dove}|${o.dpi}|${esito.deboli.length}|${peggiore.id}`;
-  if (chiave !== ultimoAvviso) { ultimoAvviso = chiave; annuncia(`${testa} Con ${proposta} si stampano bene.`); }
+  if (chiave !== ultimoAvviso) { ultimoAvviso = chiave; annuncia(`${detta ? `${detta} ` : ''}${testa} Con ${proposta} si stampano bene.`); }
 }
 tastoMisuraAdatta.addEventListener('click', () => {
   if (!misuraProposta) return;

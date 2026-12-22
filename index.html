@@ -643,7 +643,7 @@ button { font: inherit; color: inherit; }
 
 <dialog class="scheda" id="scheda-info" aria-labelledby="titolo-info">
   <h2 id="titolo-info" tabindex="-1">Phoenix NeoCollage</h2>
-  <p class="scheda-versione">Versione 1.3.3</p>
+  <p class="scheda-versione">Versione 1.3.4</p>
   <h3>Come si usa</h3>
   <ol class="scheda-elenco">
     <li><strong>Il cielo.</strong> Apri la cartella delle tue foto: diventano stelle, raccolte in costellazioni. Scegli una costellazione, oppure le stelle una per una. Col mouse puoi anche trascinare un riquadro sopra più stelle.</li>
@@ -4334,9 +4334,12 @@ function mostraSfondo() {
 }
 
 // Cambiare il formato, il numero di foto o l'ordine ricompone il collage con lo stesso seme
+// (la frase si ricorda fino alla fine del disegno: se arriva l'avviso per la stampa, si dicono insieme, e l'una non copre l'altra)
+let fraseOpzione = '';
 function ricomponi(frase) {
   if (!fiamma.collage) return;
   nascondiNuvola();
+  fraseOpzione = frase || '';
   componiFiamma({ nuova: false });
   if (frase) annuncia(frase);
 }
@@ -4468,6 +4471,8 @@ let ultimoAvviso = '';
 let misuraProposta = null;
 function dopoIlDisegno() {
   const o = fiamma.opzioni, l = latiDelFoglio(o);
+  const detta = fraseOpzione;
+  fraseOpzione = '';
   const esito = l.cm && fiamma.stampa.length ? controllaStampa(fiamma.stampa, { larghezzaCm: l.w, dpi: o.dpi }) : null;
   if (!esito || !esito.deboli.length) {
     avvisoStampa.hidden = true; misuraProposta = null; ultimoAvviso = '';
@@ -4487,7 +4492,7 @@ function dopoIlDisegno() {
   avvisoStampa.hidden = false;
   foglio.dataset.stampa = `deboli ${esito.deboli.length} ${esito.minimo}`;
   const chiave = `${dove}|${o.dpi}|${esito.deboli.length}|${peggiore.id}`;
-  if (chiave !== ultimoAvviso) { ultimoAvviso = chiave; annuncia(`${testa} Con ${proposta} si stampano bene.`); }
+  if (chiave !== ultimoAvviso) { ultimoAvviso = chiave; annuncia(`${detta ? `${detta} ` : ''}${testa} Con ${proposta} si stampano bene.`); }
 }
 tastoMisuraAdatta.addEventListener('click', () => {
   if (!misuraProposta) return;
@@ -4796,7 +4801,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && volo.att
 // I salvataggi dopo il primo aggiornano lo stesso file. Dove il browser non sa scrivere nelle
 // cartelle, il file si scarica. Aprendo una cartella con un progetto, l'app chiede se riaprirlo.
 const FORMATO_PROGETTO = 1;
-const VERSIONE_APP = '1.3.3';
+const VERSIONE_APP = '1.3.4';
 const progetto = { file: null, nome: '', firma: null, salvando: false, portatile: false, inAttesa: null };
 const schedaProgetti = document.getElementById('scheda-progetti');
 const elencoProgetti = document.getElementById('elenco-progetti');

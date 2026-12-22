@@ -218,9 +218,19 @@ const rovesce = async () => {
 const libero = await rovesce();
 await app.check('input[name="op-ordine"][value="tempo"]');
 await disegnato();
-const inOrdine = await rovesce();
-controlla(inOrdine < 0.05, 'seguendo il tempo, le foto vanno dalla più vecchia a sinistra alla più nuova a destra', `${(inOrdine * 100).toFixed(1)}% fuori posto, prima ${(libero * 100).toFixed(1)}%`);
-controlla(/seguono il tempo/.test(await annuncio()), 'il lettore di schermo sente l\'ordine');
+const primoAnnuncio = await annuncio();
+// ogni collage è diverso: se ne guardano quattro, e conta la media
+const giri = [await rovesce()];
+for (let k = 0; k < 3; k++) {
+  await app.waitForFunction(() => document.getElementById('foglio').dataset.fenice !== 'in volo', null, { timeout: 20000 });
+  await app.click('#cmd-altra-fiamma');
+  await disegnato();
+  giri.push(await rovesce());
+}
+const inOrdine = giri.reduce((a, v) => a + v, 0) / giri.length;
+controlla(inOrdine < 0.05, 'seguendo il tempo, le foto vanno dalla più vecchia a sinistra alla più nuova a destra', `in media ${(inOrdine * 100).toFixed(1)}% fuori posto (${giri.map((v) => (v * 100).toFixed(1)).join(', ')}), prima ${(libero * 100).toFixed(1)}%`);
+controlla(/seguono il tempo/.test(primoAnnuncio), 'il lettore di schermo sente l\'ordine', primoAnnuncio);
+await app.waitForFunction(() => document.getElementById('foglio').dataset.fenice !== 'in volo', null, { timeout: 20000 });
 if (immagini) { await app.mouse.move(5, 5); await app.screenshot({ path: `${immagini}/t10-tempo.png` }); }
 await app.check('input[name="op-ordine"][value="libero"]');
 await disegnato();

@@ -15,6 +15,8 @@ const fiamma = {
   // le opzioni (tappa 10): restano finché l'app è aperta
   opzioni: { formato: '3:2', verticale: false, libera: [30, 20], dpi: 300, quante: 0, atmosfera: 'naturali', sfumatura: 'larga', bordi: 'mossi', sfondo: 'foto', colore: '#e8dfcf', ordine: 'libero' },
   stampa: [],
+  // la bottega (B1): le foto ferme con il fermaglio, e quelle tolte dal collage
+  bottega: { fermi: new Set(), tolte: new Set() },
 };
 const proporzioneFoglio = () => proporzioneDi(fiamma.opzioni);
 
@@ -64,16 +66,25 @@ function accendiFiamma() {
 // nuova: un collage nuovo, con la fenice e l'annuncio. Altrimenti si ricompone lo stesso seme
 // con le opzioni cambiate, in silenzio.
 function componiFiamma({ nuova = true } = {}) {
-  const tutte = cenere.braci.filter((b) => b.accesa);
+  const accese = cenere.braci.filter((b) => b.accesa);
+  const { fermi, tolte } = fiamma.bottega;
+  for (const id of tolte) if (!accese.some((b) => b.foto.id === id)) tolte.delete(id);
+  // le foto tolte nella bottega non entrano (ma ne restano sempre almeno due)
+  let tutte = accese.filter((b) => !tolte.has(b.foto.id));
+  if (tutte.length < 2) { tolte.clear(); tutte = accese; }
   const nitide = tutte.map((b) => sguardoDi(b.foto)?.nitidezza).filter((v) => v !== undefined).sort((a, b) => a - b);
   const mediana = nitide.length ? nitide[Math.floor(nitide.length / 2)] : 1;
   const protagonista = tutte.find((b) => b.ruolo === 'protagonista') || tutte.find((b) => b.foto.id === cenere.protagonista) || tutte[0];
   // quante foto: la protagonista sempre, poi le più forti
   const scelte = scegliFoto(tutte.map((b) => ({ id: b.foto.id, punti: b.valutazione?.punti, tempo: b.foto.data?.getTime?.(), protagonista: b === protagonista })), fiamma.opzioni.quante);
   const ruoli = new Map(scelte.map((x) => [x.id, x.ruolo]));
-  const accese = tutte.filter((b) => ruoli.has(b.foto.id));
-  fiamma.braci = accese;
-  fiamma.elementi = accese.map((b) => ({ ...elementoDi(b, mediana, protagonista), ruolo: ruoli.get(b.foto.id) }));
+  const nelCollage = tutte.filter((b) => ruoli.has(b.foto.id));
+  fiamma.braci = nelCollage;
+  fiamma.mediana = mediana; fiamma.protagonistaBrace = protagonista;
+  fiamma.elementi = nelCollage.map((b) => ({ ...elementoDi(b, mediana, protagonista), ruolo: ruoli.get(b.foto.id) }));
+  for (const id of fermi) if (!ruoli.has(id)) fermi.delete(id);
+  const vecchie = fiamma.collage?.tessere || [];
+  const componi = (seme) => (fermi.size ? componiConFermi(fiamma.elementi, { ...regole, seme }, vecchie, fermi) : componiCollage(fiamma.elementi, { ...regole, seme }));
   const regole = { proporzione: proporzioneFoglio(), ordine: fiamma.opzioni.ordine };
   // «Un'altra fiamma» deve dare davvero un altro collage: se un seme ridà lo stesso, se ne prova un altro
   const impronta = (c) => c && JSON.stringify(c.tessere.map((t) => [t.id, t.x.toFixed(3), t.y.toFixed(3)]));
@@ -86,11 +97,11 @@ function componiFiamma({ nuova = true } = {}) {
     const stessi = ripresa.collage && ripresa.collage.tessere.length === ids.size && ripresa.collage.tessere.every((t) => ids.has(t.id));
     ripresa.ricomposto = !stessi;
     fiamma.collage = stessi ? ripresa.collage : componiCollage(fiamma.elementi, { ...regole, seme: ripresa.collage?.seme ?? 1 });
-  } else if (!nuova && fiamma.collage) fiamma.collage = componiCollage(fiamma.elementi, { ...regole, seme: fiamma.collage.seme });
+  } else if (!nuova && fiamma.collage) fiamma.collage = componi(fiamma.collage.seme);
   else {
     for (let prova = 0; prova < 6; prova++) {
       const seme = (Math.random() * 4294967296) >>> 0;
-      fiamma.collage = componiCollage(fiamma.elementi, { ...regole, seme });
+      fiamma.collage = componi(seme);
       if (impronta(fiamma.collage) !== prima) break;
     }
   }
@@ -98,8 +109,9 @@ function componiFiamma({ nuova = true } = {}) {
   disegnaFoglio();
   const nome = nomeSenzaEstensione(protagonista.foto);
   aggiornaQuante(tutte.length);
-  if (ripresa) { progettoRiaperto(ripresa, accese.length, nome); return; }
-  const pronto = `Il collage è pronto: ${accese.length} foto, la protagonista è «${nome}». Ogni fiamma è diversa: «Un'altra fiamma» ne prova un'altra.`;
+  aggiornaRimetti();
+  if (ripresa) { progettoRiaperto(ripresa, nelCollage.length, nome); return; }
+  const pronto = `Il collage è pronto: ${nelCollage.length} foto, la protagonista è «${nome}». Ogni fiamma è diversa: «Un'altra fiamma» ne prova un'altra.`;
   if (!nuova) { fraseAllaFine(pronto); return; }
   // Chi chiede al computer meno movimento non vede la fenice: la prima volta lo si dice, con il rimedio
   let nota = '';
@@ -108,13 +120,14 @@ function componiFiamma({ nuova = true } = {}) {
     nota = ' La fenice non vola perché il computer chiede meno movimento. Si cambia nelle impostazioni di accessibilità del computer, alla voce sulle animazioni.';
   }
   fraseAllaFine(`${pronto}${nota}`,
-    `Il collage è pronto: ${accese.length} foto. La protagonista è «${nome}».${nota}`);
+    `Il collage è pronto: ${nelCollage.length} foto. La protagonista è «${nome}».${nota}`);
   avviaFenice();
 }
 
 // ---- Le tessere: una per foto, sopra al disegno, per il mouse, la tastiera e i lettori di schermo
 function preparaTessere() {
   nascondiNuvola();
+  chiudiRitocco(false);
   elencoTessere.replaceChildren();
   const ordine = [...fiamma.collage.tessere].sort((a, b) => (a.y - b.y > 0.02 ? 1 : b.y - a.y > 0.02 ? -1 : a.x - b.x));
   ordine.forEach((t, k) => {
@@ -126,7 +139,8 @@ function preparaTessere() {
     li.setAttribute('aria-label', nomeSenzaEstensione(b.foto));
     const detto = document.createElement('span');
     detto.id = `posto-${t.id}`; detto.hidden = true;
-    detto.textContent = perchePosto(t);
+    detto.textContent = perchePosto(t) + (fiamma.bottega.fermi.has(t.id) ? ' È ferma con il fermaglio: «Un\'altra fiamma» la lascia qui.' : '');
+    li.classList.toggle('ferma', fiamma.bottega.fermi.has(t.id));
     li.setAttribute('aria-describedby', detto.id);
     li.append(detto);
     elencoTessere.append(li);

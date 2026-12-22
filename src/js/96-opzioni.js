@@ -51,17 +51,17 @@ function mostraSfondo() {
 // Cambiare il formato, il numero di foto o l'ordine ricompone il collage con lo stesso seme
 // (la frase si ricorda fino alla fine del disegno: se arriva l'avviso per la stampa, si dicono insieme, e l'una non copre l'altra)
 let fraseOpzione = '';
-function ricomponi(frase) {
+function ricomponi(frase, tieni = false) {
   if (!fiamma.collage) return;
   nascondiNuvola();
   fraseOpzione = frase || '';
-  componiFiamma({ nuova: false });
+  componiFiamma({ nuova: false, tieni });
   if (frase) annuncia(frase);
 }
 function cambiaFormato(nuove) {
   Object.assign(fiamma.opzioni, nuove);
   mostraFormato();
-  ricomponi(`Formato ${parlaMisura(fiamma.opzioni)}.`);
+  ricomponi(`Formato ${parlaMisura(fiamma.opzioni)}.`, true);
 }
 sceltaFormato.addEventListener('change', () => cambiaFormato({ formato: sceltaFormato.value }));
 for (const r of document.querySelectorAll('input[name="op-verso"]')) {

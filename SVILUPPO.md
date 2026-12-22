@@ -165,3 +165,5 @@ Un collage è sempre fatto di tagli: il foglio in due, ogni parte in due, e cos�
 
 Il menu sta in `96b-bottega.js`; le foto ferme e quelle tolte stanno in `fiamma.bottega`, e il progetto le salva nella voce `bottega`. `prova-bottega.mjs` prova i calcoli da soli e poi il menu nell'app, col mouse e con la tastiera.
 
+Per la tappa B2, sempre in `90-disposizione.js`: `scambiaFoglie` scambia due foto nell'albero; `tagliDi` dà ogni taglio con il suo riquadro, per le maniglie; `statoFoto` e `alberoValido` controllano il lato minimo (`LATO_MINIMO`) e la parte importante; `limitiTaglio` trova fin dove si sposta un taglio; `cresciFoto` sposta il taglio più vicino che non tocca foto ferme. In `96b-bottega.js` le maniglie stanno in `#maniglie`, sopra le tessere, e si rifanno a ogni `posizionaTessere`; mentre si trascina, `anteprimaFoglio` disegna le miniature con i tagli dritti e ferma la fusione in corso. `fiamma.bottega.ritoccato` dice che il collage è stato cambiato a mano: allora, cambiando formato, `componiFiamma({ tieni: true })` tiene l'albero.
+

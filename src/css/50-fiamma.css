@@ -124,3 +124,20 @@
 .ritocco-titolo { margin: 0 0 .1rem; color: var(--oro); font-weight: 500; }
 .ritocco-nota { margin: 0; color: var(--cenere); font-size: .9rem; line-height: 1.35; }
 .rimetti-elenco { display: flex; flex-wrap: wrap; gap: .4rem; }
+
+/* B2: trascinare le foto e i confini */
+.maniglie { position: absolute; inset: 0; pointer-events: none; }
+.foglio.in-volo .maniglie { visibility: hidden; }
+.maniglia { position: absolute; pointer-events: auto; z-index: 2; touch-action: none; }
+.maniglia-v { width: 14px; transform: translateX(-50%); cursor: col-resize; }
+.maniglia-o { height: 14px; transform: translateY(-50%); cursor: row-resize; }
+.maniglia::after { content: ''; position: absolute; background: var(--oro); opacity: 0; transition: opacity .15s; box-shadow: 0 0 6px rgba(0, 0, 0, .6); }
+.maniglia-v::after { left: 50%; top: 0; bottom: 0; width: 3px; transform: translateX(-50%); }
+.maniglia-o::after { top: 50%; left: 0; right: 0; height: 3px; transform: translateY(-50%); }
+.foglio:hover .maniglia::after { opacity: .3; }
+.foglio .maniglia:hover::after, .foglio .maniglia.presa::after { opacity: 1; }
+.foglio.in-bottega .tessera { box-shadow: inset 0 0 0 1px rgba(255, 214, 130, .55); }
+.tessera.trascinata { box-shadow: inset 0 0 0 3px var(--oro); opacity: .85; cursor: grabbing; }
+.tessera.bersaglio { box-shadow: inset 0 0 0 3px var(--pergamena); background: rgba(255, 198, 90, .25); }
+.fiamma > .ritocco[data-sposta] #cmd-sposta { outline: 2px solid var(--oro); outline-offset: 2px; }
+.ritocco .tasto:disabled { opacity: .4; cursor: not-allowed; background: none; }

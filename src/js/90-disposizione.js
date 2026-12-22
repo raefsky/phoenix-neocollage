@@ -380,3 +380,83 @@ function componiConFermi(elementi, regole, vecchie, fermi) {
   const tutto = alberoDaTessere(tessere);
   return { tessere: tutto ? tessereDaAlbero(tutto, elementi, A) : tessere, seme: regole.seme, costo: 0 };
 }
+
+// ---- La bottega (B2): spostare e ingrandire a mano.
+// Spostare scambia due foto nei loro posti; ingrandire sposta un taglio, così una foto cresce e la vicina si stringe.
+
+// Due foto si scambiano il posto
+function scambiaFoglie(albero, a, b) {
+  if (albero.foto !== undefined) return { foto: albero.foto === a ? b : albero.foto === b ? a : albero.foto };
+  return { ...albero, a: scambiaFoglie(albero.a, a, b), b: scambiaFoglie(albero.b, a, b) };
+}
+
+const fotoSotto = (n, elenco = []) => { if (n.foto !== undefined) elenco.push(n.foto); else { fotoSotto(n.a, elenco); fotoSotto(n.b, elenco); } return elenco; };
+
+// Tutti i tagli, con il loro riquadro e la linea (in frazioni del foglio)
+function tagliDi(albero, box = { x: 0, y: 0, w: 1, h: 1 }, elenco = []) {
+  if (albero.foto !== undefined) return elenco;
+  const f = albero.f;
+  elenco.push({ nodo: albero, box });
+  if (albero.taglio === 'v') {
+    tagliDi(albero.a, { ...box, w: box.w * f }, elenco);
+    tagliDi(albero.b, { ...box, x: box.x + box.w * f, w: box.w * (1 - f) }, elenco);
+  } else {
+    tagliDi(albero.a, { ...box, h: box.h * f }, elenco);
+    tagliDi(albero.b, { ...box, y: box.y + box.h * f, h: box.h * (1 - f) }, elenco);
+  }
+  return elenco;
+}
+
+// Come sta ogni foto in un albero: grande abbastanza, e con la parte importante intera?
+const LATO_MINIMO = 0.12; // in frazioni dell'altezza del foglio
+function statoFoto(albero, elementi, A) {
+  const posti = disponiAlbero(albero), stato = new Map();
+  for (const e of elementi) {
+    const k = posti.get(e.id), t = ritaglioFoto(e, { w: k.w * A, h: k.h });
+    stato.set(e.id, { lato: Math.min(k.w * A, k.h), intera: !e.parte || (e.parte.w <= t.w + 1e-9 && e.parte.h <= t.h + 1e-9) });
+  }
+  return stato;
+}
+// Un albero va bene se nessuna foto diventa troppo piccola e nessuna perde la parte importante che aveva intera
+function alberoValido(albero, elementi, A, prima) {
+  for (const [id, s] of statoFoto(albero, elementi, A)) {
+    const p = prima.get(id);
+    if (s.lato < Math.min(LATO_MINIMO, p.lato) - 1e-9) return false;
+    if (p.intera && !s.intera) return false;
+  }
+  return true;
+}
+
+// Fin dove si può spostare un taglio: [minimo, massimo] di f, partendo da dove sta ora
+function limitiTaglio(albero, nodo, elementi, A) {
+  const prima = statoFoto(albero, elementi, A), f0 = nodo.f, passo = 0.004;
+  const prova = (f) => { nodo.f = f; const ok = alberoValido(albero, elementi, A, prima); nodo.f = f0; return ok; };
+  let lo = f0, hi = f0;
+  while (lo - passo > 0.02 && prova(lo - passo)) lo -= passo;
+  while (hi + passo < 0.98 && prova(hi + passo)) hi += passo;
+  return [lo, hi];
+}
+
+// Una foto più grande (verso = 1) o più piccola (verso = -1): si sposta il taglio più vicino che si può spostare.
+// I tagli sopra le foto ferme non si toccano. Torna il nuovo albero, oppure null se non si può.
+function cresciFoto(albero, id, verso, elementi, A, fermi) {
+  const copia = JSON.parse(JSON.stringify(albero));
+  const strada = [];
+  const cerca = (n) => {
+    if (n.foto !== undefined) return n.foto === id;
+    if (cerca(n.a)) { strada.push({ n, lato: 'a' }); return true; }
+    if (cerca(n.b)) { strada.push({ n, lato: 'b' }); return true; }
+    return false;
+  };
+  if (!cerca(copia)) return null;
+  for (const { n, lato } of strada) {
+    if (fotoSotto(n).some((k) => fermi.has(k))) continue;
+    const [lo, hi] = limitiTaglio(copia, n, elementi, A);
+    const su = (lato === 'a') === (verso > 0); // f cresce?
+    const meta = su ? Math.min(hi, n.f + 0.06) : Math.max(lo, n.f - 0.06);
+    if (Math.abs(meta - n.f) < 0.003) continue;
+    n.f = meta;
+    return copia;
+  }
+  return null;
+}

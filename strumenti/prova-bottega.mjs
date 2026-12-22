@@ -1,4 +1,4 @@
-// Prova della bottega, tappa B1: il fermaglio, togli e rimetti.
+// Prova della bottega: tappa B1 (il fermaglio, togli e rimetti) e tappa B2 (spostare e ingrandire).
 //   node strumenti/prova-bottega.mjs [cartella-immagini]
 // Prima i calcoli da soli (i tagli ritrovati, le foto ferme, togliere e rimettere), poi la bottega nell'app.
 import { readFileSync } from 'node:fs';
@@ -17,7 +17,7 @@ function controlla(condizione, descrizione, dettaglio = '') {
 
 // ---------- I calcoli da soli ----------
 const sorgente = readFileSync(new URL('../src/js/90-disposizione.js', import.meta.url), 'utf8');
-const M = new Function(`${sorgente}; return { componiCollage, alberoDaTessere, disponiAlbero, componiConFermi, senzaFoglia, conFoglia, tessereDaAlbero, generatore };`)();
+const M = new Function(`${sorgente}; return { componiCollage, alberoDaTessere, disponiAlbero, componiConFermi, senzaFoglia, conFoglia, tessereDaAlbero, generatore, scambiaFoglie, cresciFoto, tagliDi, limitiTaglio };`)();
 const elementi = (n) => Array.from({ length: n }, (_, i) => ({
   id: i, w: 4000, h: [3000, 2250, 4000, 5000][i % 4], ruolo: i === 0 ? 'protagonista' : i < 3 ? 'comprimaria' : 'coro',
   parte: null, sguardo: null, giorno: i % 3, colore: [i * 20, 100, 200 - i * 10], ricchezza: (i % 5) / 5, tempo: i,
@@ -71,6 +71,34 @@ controlla(diversi === giri, 'le altre foto cambiano posto', `${diversi} su ${gir
   controlla(di_nuovo.length === 8 && coperto(di_nuovo), 'rimettendola, entra nel posto più grande e il foglio resta coperto');
   const fermo = M.tessereDaAlbero(M.conFoglia(M.senzaFoglia(albero, 5), 5, new Set([0]), 1.5), el, 1.5);
   controlla(uguale(fermo.find((t) => t.id === 0), senza.find((t) => t.id === 0)), 'rimettendola, una foto ferma non si divide');
+}
+
+// B2: scambiare e cambiare misura
+{
+  const el = elementi(9).map((e, i) => ({ ...e, parte: i % 2 ? { x: 0.3, y: 0.25, w: 0.4, h: 0.5 } : null }));
+  const c = M.componiCollage(el, { proporzione: 1.5, seme: 21 }), albero = M.alberoDaTessere(c.tessere);
+  const prima = M.disponiAlbero(albero), dopo = M.disponiAlbero(M.scambiaFoglie(albero, 2, 6));
+  controlla(uguale(dopo.get(2), prima.get(6)) && uguale(dopo.get(6), prima.get(2)) && [0, 1, 3, 4, 5, 7, 8].every((id) => uguale(dopo.get(id), prima.get(id))), 'scambiando due foto, ognuna prende il posto dell\'altra e le altre non si muovono');
+  const area = (a, id) => { const p = M.disponiAlbero(a).get(id); return p.w * p.h; };
+  let a = albero, passi = 0;
+  for (; passi < 40; passi++) { const n = M.cresciFoto(a, 3, 1, el, 1.5, new Set()); if (!n) break; a = n; }
+  const tess = M.tessereDaAlbero(a, el, 1.5);
+  controlla(passi > 0 && passi < 40 && area(a, 3) > area(albero, 3) * 1.5, '«Ingrandisci» fa crescere una foto, fino a un limite', `${passi} passi, da ${area(albero, 3).toFixed(3)} a ${area(a, 3).toFixed(3)}`);
+  controlla(coperto(tess), 'e il foglio resta coperto');
+  const lati = tess.every((t) => Math.min(t.w * 1.5, t.h) >= Math.min(0.12, ...c.tessere.filter((x) => x.id === t.id).map((x) => Math.min(x.w * 1.5, x.h))) - 1e-9);
+  controlla(lati, 'nessuna foto diventa più piccola del minimo');
+  const intere = (ts) => new Map(ts.map((t) => [t.id, t.motivi.parteIntera !== false]));
+  const i0 = intere(c.tessere), i1 = intere(tess);
+  controlla([...i0].every(([id, v]) => !v || i1.get(id)), 'nessuna foto perde la sua parte importante');
+  let b = albero;
+  for (let k = 0; k < 60; k++) { const n = M.cresciFoto(b, 3, -1, el, 1.5, new Set()); if (!n) break; b = n; }
+  controlla(area(b, 3) < area(albero, 3) && coperto(M.tessereDaAlbero(b, el, 1.5)), '«Rimpicciolisci» la fa più piccola, e il foglio resta coperto');
+  const fermi = new Set([5]);
+  let f = albero;
+  for (let k = 0; k < 10; k++) { const n = M.cresciFoto(f, 3, 1, el, 1.5, fermi); if (!n) break; f = n; }
+  controlla(uguale(M.disponiAlbero(f).get(5), prima.get(5)), 'ingrandendo, una foto ferma non si muove');
+  const tagli = M.tagliDi(albero), [lo, hi] = M.limitiTaglio(albero, tagli[0].nodo, el, 1.5);
+  controlla(lo < tagli[0].nodo.f && hi > tagli[0].nodo.f && lo > 0 && hi < 1, 'un confine si sposta fra due limiti', `${lo.toFixed(2)}–${hi.toFixed(2)}`);
 }
 
 // ---------- Nell'app ----------
@@ -186,6 +214,124 @@ controlla(copertoApp(di_nuovo), 'e il foglio resta coperto');
 controlla(await app.isHidden('#cmd-rimetti'), 'senza foto tolte, «Rimetti una foto» sparisce');
 controlla(/Ho rimesso «/.test(await app.textContent('#fiamma-stato')), 'sotto il foglio si dice che la foto è tornata');
 
+// ---------- B2: spostare e ingrandire ----------
+const boxDi = (l, id) => l.find((t) => t.id === id);
+{
+  // Con la tastiera: «Sposta» e una freccia
+  const l = await tessere();
+  const a = l.find((t) => t.id !== scelta.id);
+  let fatto = false;
+  for (const [tasto, vicina] of [['ArrowRight', (t) => Math.abs(t.x - (a.x + a.w)) < 0.05 && t.y < a.y + a.h - 0.05 && t.y + t.h > a.y + 0.05],
+    ['ArrowDown', (t) => Math.abs(t.y - (a.y + a.h)) < 0.05 && t.x < a.x + a.w - 0.05 && t.x + t.w > a.x + 0.05],
+    ['ArrowLeft', (t) => Math.abs(t.x + t.w - a.x) < 0.05 && t.y < a.y + a.h - 0.05 && t.y + t.h > a.y + 0.05],
+    ['ArrowUp', (t) => Math.abs(t.y + t.h - a.y) < 0.05 && t.x < a.x + a.w - 0.05 && t.x + t.w > a.x + 0.05]]) {
+    const vicine = l.filter((t) => t.id !== a.id && t.id !== scelta.id && vicina(t));
+    if (!vicine.length) continue;
+    await app.focus(`.tessera[data-foto="${a.id}"]`);
+    await app.keyboard.press('Enter');
+    await app.click('#cmd-sposta');
+    controlla(/Premi una freccia/.test(await app.textContent('#ritocco-nota')), '«Sposta» dice di premere una freccia');
+    await app.keyboard.press(tasto);
+    await disegnato();
+    const dopo = await tessere();
+    const b = dopo.find((t) => t.id !== a.id && vicino(t, a));
+    controlla(!!b && vicino(boxDi(dopo, a.id), boxDi(l, b.id)), `con «Sposta» e una freccia la foto si scambia con la vicina (${tasto})`);
+    controlla(/Ho scambiato «/.test(await annuncio()) && await app.evaluate(() => document.activeElement.dataset.foto) === a.id, 'il lettore di schermo lo sente, e il fuoco resta sulla foto', await annuncio());
+    controlla(vicino(boxDi(dopo, scelta.id), boxDi(l, scelta.id)) && copertoApp(dopo), 'la foto ferma non si muove e il foglio resta coperto');
+    fatto = true;
+    break;
+  }
+  controlla(fatto, 'c\'è una vicina con cui scambiare');
+}
+{
+  // La foto ferma non si sposta né si ingrandisce
+  await app.click(`.tessera[data-foto="${scelta.id}"]`);
+  controlla(await app.isDisabled('#cmd-sposta') && await app.isDisabled('#cmd-ingrandisci') && /togli il fermaglio/.test(await app.textContent('#ritocco-nota')), 'una foto ferma non si sposta né cambia misura, e il menu dice perché');
+  await app.click('#cmd-chiudi-ritocco');
+}
+{
+  // Ingrandire e rimpicciolire
+  const l = await tessere();
+  const a = l.find((t) => t.id !== scelta.id);
+  await app.click(`.tessera[data-foto="${a.id}"]`);
+  await app.click('#cmd-ingrandisci');
+  await app.waitForTimeout(100);
+  const piu = boxDi(await tessere(), a.id);
+  controlla(piu.w * piu.h > a.w * a.h && await app.isVisible('#ritocco'), '«Ingrandisci» fa la foto più grande, e il menu resta aperto', `${(a.w * a.h / 100).toFixed(1)} → ${(piu.w * piu.h / 100).toFixed(1)}`);
+  controlla(/è più grande/.test(await annuncio()), 'il lettore di schermo sente che è più grande');
+  await app.click('#cmd-rimpicciolisci');
+  await app.click('#cmd-rimpicciolisci');
+  await app.waitForTimeout(100);
+  const meno = boxDi(await tessere(), a.id);
+  controlla(meno.w * meno.h < piu.w * piu.h, '«Rimpicciolisci» la fa più piccola');
+  await app.keyboard.press('Escape');
+  await disegnato();
+  const l2 = await tessere();
+  controlla(copertoApp(l2) && vicino(boxDi(l2, scelta.id), boxDi(l, scelta.id)), 'il foglio resta coperto e la foto ferma non si muove');
+}
+{
+  // Col mouse: trascinare una foto sopra un'altra
+  const l = await tessere();
+  const [a, b] = l.filter((t) => t.id !== scelta.id).slice(0, 2);
+  const ra = await app.locator(`.tessera[data-foto="${a.id}"]`).boundingBox(), rb = await app.locator(`.tessera[data-foto="${b.id}"]`).boundingBox();
+  await app.mouse.move(ra.x + ra.width / 2, ra.y + ra.height / 2);
+  await app.mouse.down();
+  await app.mouse.move(ra.x + ra.width / 2 + 20, ra.y + ra.height / 2 + 10, { steps: 3 });
+  await app.mouse.move(rb.x + rb.width / 2, rb.y + rb.height / 2, { steps: 8 });
+  controlla(await app.evaluate((id) => document.querySelector(`.tessera[data-foto="${id}"]`).classList.contains('bersaglio'), b.id), 'trascinando, la foto sotto il mouse si illumina');
+  if (immagini) await app.locator('#foglio').screenshot({ path: `${immagini}/b2-trascina.png` });
+  await app.mouse.up();
+  await disegnato();
+  const dopo = await tessere();
+  controlla(vicino(boxDi(dopo, a.id), b) && vicino(boxDi(dopo, b.id), a), 'lasciandola sopra un\'altra, le due si scambiano di posto');
+  controlla(await app.isHidden('#ritocco'), 'dopo il trascinamento il menu non si apre');
+}
+{
+  // Col mouse: il confine fra due foto
+  await app.mouse.move(5, 5);
+  const n = await app.locator('.maniglia').count();
+  controlla(n > 0, 'sui confini ci sono le maniglie', `${n}`);
+  const l = await tessere();
+  const m = app.locator('.maniglia-v').first();
+  const r = await m.boundingBox();
+  await app.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
+  await app.mouse.down();
+  await app.mouse.move(r.x + r.width / 2 - 60, r.y + r.height / 2, { steps: 6 });
+  await app.waitForTimeout(100);
+  const allineate = await app.evaluate(() => {
+    const ts = [...document.querySelectorAll('.tessera')].map((li) => ({ x: parseFloat(li.style.left), y: parseFloat(li.style.top), w: parseFloat(li.style.width), h: parseFloat(li.style.height) }));
+    return [...document.querySelectorAll('.maniglia')].every((m) => {
+      const bordoX = (x) => ts.some((t) => Math.abs(t.x - x) < 0.01 || Math.abs(t.x + t.w - x) < 0.01);
+      const bordoY = (y) => ts.some((t) => Math.abs(t.y - y) < 0.01 || Math.abs(t.y + t.h - y) < 0.01);
+      const x = parseFloat(m.style.left), y = parseFloat(m.style.top);
+      if (m.classList.contains('maniglia-v')) return bordoX(x) && bordoY(y) && bordoY(y + parseFloat(m.style.height));
+      return bordoY(y) && bordoX(x) && bordoX(x + parseFloat(m.style.width));
+    });
+  });
+  controlla(allineate, 'mentre si trascina, tutte le maniglie restano sui confini');
+  if (immagini) await app.locator('#foglio').screenshot({ path: `${immagini}/b2-confine.png` });
+  await app.mouse.up();
+  await disegnato();
+  const dopo = await tessere();
+  controlla(dopo.some((t) => !vicino(t, boxDi(l, t.id))), 'trascinando la maniglia, le foto ai due lati cambiano misura');
+  controlla(copertoApp(dopo) && vicino(boxDi(dopo, scelta.id), boxDi(l, scelta.id)), 'il foglio resta coperto e la foto ferma non si muove');
+  controlla(/Ho cambiato la misura/.test(await app.textContent('#fiamma-stato')), 'sotto il foglio si dice che le misure sono cambiate', await app.textContent('#fiamma-stato'));
+}
+{
+  // Cambiando formato, i ritocchi restano
+  const l = await tessere();
+  await app.click('#cmd-opzioni');
+  await disegnato();
+  await app.selectOption('#op-formato', '1:1');
+  await disegnato();
+  await app.selectOption('#op-formato', '3:2');
+  await disegnato();
+  await app.click('#cmd-chiudi-opzioni');
+  await disegnato();
+  const dopo = await tessere();
+  controlla(dopo.every((t) => vicino(t, boxDi(l, t.id))), 'cambiando formato e tornando indietro, i ritocchi a mano restano');
+}
+
 // Il progetto ricorda la bottega
 await app.click(`.tessera[data-foto="${via.id}"]`);
 await app.click('#cmd-togli');
@@ -196,7 +342,7 @@ const salvato = await app.evaluate(async () => {
   const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('Prova');
   return JSON.parse(await (await (await d.getFileHandle('Phoenix.phoenix')).getFile()).text());
 });
-controlla(salvato.bottega?.fermi?.length === 1 && salvato.bottega?.tolte?.length === 1, 'il progetto ricorda la foto ferma e quella tolta', JSON.stringify(salvato.bottega));
+controlla(salvato.bottega?.fermi?.length === 1 && salvato.bottega?.tolte?.length === 1 && salvato.bottega?.ritoccato === true, 'il progetto ricorda la foto ferma, quella tolta e i ritocchi', JSON.stringify(salvato.bottega));
 
 controlla(fuori.length === 0, 'nessuna richiesta esce dal computer', fuori.join(' '));
 controlla(errori.length === 0, 'nessun errore nella pagina', errori.join(' | '));

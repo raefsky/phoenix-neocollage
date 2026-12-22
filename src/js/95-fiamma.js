@@ -16,7 +16,8 @@ const fiamma = {
   opzioni: { formato: '3:2', verticale: false, libera: [30, 20], dpi: 300, quante: 0, atmosfera: 'naturali', sfumatura: 'larga', bordi: 'mossi', sfondo: 'foto', colore: '#e8dfcf', ordine: 'libero' },
   stampa: [],
   // la bottega (B1): le foto ferme con il fermaglio, e quelle tolte dal collage
-  bottega: { fermi: new Set(), tolte: new Set() },
+  // ritoccato: il collage è stato cambiato a mano (B2), e cambiando formato si tengono i ritocchi
+  bottega: { fermi: new Set(), tolte: new Set(), ritoccato: false },
 };
 const proporzioneFoglio = () => proporzioneDi(fiamma.opzioni);
 
@@ -65,7 +66,7 @@ function accendiFiamma() {
 
 // nuova: un collage nuovo, con la fenice e l'annuncio. Altrimenti si ricompone lo stesso seme
 // con le opzioni cambiate, in silenzio.
-function componiFiamma({ nuova = true } = {}) {
+function componiFiamma({ nuova = true, tieni = false } = {}) {
   const accese = cenere.braci.filter((b) => b.accesa);
   const { fermi, tolte } = fiamma.bottega;
   for (const id of tolte) if (!accese.some((b) => b.foto.id === id)) tolte.delete(id);
@@ -97,8 +98,14 @@ function componiFiamma({ nuova = true } = {}) {
     const stessi = ripresa.collage && ripresa.collage.tessere.length === ids.size && ripresa.collage.tessere.every((t) => ids.has(t.id));
     ripresa.ricomposto = !stessi;
     fiamma.collage = stessi ? ripresa.collage : componiCollage(fiamma.elementi, { ...regole, seme: ripresa.collage?.seme ?? 1 });
-  } else if (!nuova && fiamma.collage) fiamma.collage = componi(fiamma.collage.seme);
-  else {
+  } else if (!nuova && fiamma.collage) {
+    // cambiando formato, un collage ritoccato a mano tiene i suoi tagli: cambiano solo le misure
+    const ids = new Set(fiamma.elementi.map((e) => e.id));
+    const albero = tieni && fiamma.bottega.ritoccato && vecchie.length === ids.size && vecchie.every((t) => ids.has(t.id)) ? alberoDaTessere(vecchie) : null;
+    fiamma.collage = albero ? { ...fiamma.collage, tessere: tessereDaAlbero(albero, fiamma.elementi, regole.proporzione) } : componi(fiamma.collage.seme);
+    if (!albero) fiamma.bottega.ritoccato = false;
+  } else {
+    fiamma.bottega.ritoccato = false;
     for (let prova = 0; prova < 6; prova++) {
       const seme = (Math.random() * 4294967296) >>> 0;
       fiamma.collage = componi(seme);
@@ -165,6 +172,7 @@ function posizionaTessere(pezzi = null) {
     li.style.left = `${r.x * 100}%`; li.style.top = `${r.y * 100}%`;
     li.style.width = `${r.w * 100}%`; li.style.height = `${r.h * 100}%`;
   }
+  preparaManiglie(!pezzi);
 }
 
 // Il perché di un posto, in parole semplici

@@ -452,6 +452,23 @@ button { font: inherit; color: inherit; }
 .ritocco-titolo { margin: 0 0 .1rem; color: var(--oro); font-weight: 500; }
 .ritocco-nota { margin: 0; color: var(--cenere); font-size: .9rem; line-height: 1.35; }
 .rimetti-elenco { display: flex; flex-wrap: wrap; gap: .4rem; }
+
+/* B2: trascinare le foto e i confini */
+.maniglie { position: absolute; inset: 0; pointer-events: none; }
+.foglio.in-volo .maniglie { visibility: hidden; }
+.maniglia { position: absolute; pointer-events: auto; z-index: 2; touch-action: none; }
+.maniglia-v { width: 14px; transform: translateX(-50%); cursor: col-resize; }
+.maniglia-o { height: 14px; transform: translateY(-50%); cursor: row-resize; }
+.maniglia::after { content: ''; position: absolute; background: var(--oro); opacity: 0; transition: opacity .15s; box-shadow: 0 0 6px rgba(0, 0, 0, .6); }
+.maniglia-v::after { left: 50%; top: 0; bottom: 0; width: 3px; transform: translateX(-50%); }
+.maniglia-o::after { top: 50%; left: 0; right: 0; height: 3px; transform: translateY(-50%); }
+.foglio:hover .maniglia::after { opacity: .3; }
+.foglio .maniglia:hover::after, .foglio .maniglia.presa::after { opacity: 1; }
+.foglio.in-bottega .tessera { box-shadow: inset 0 0 0 1px rgba(255, 214, 130, .55); }
+.tessera.trascinata { box-shadow: inset 0 0 0 3px var(--oro); opacity: .85; cursor: grabbing; }
+.tessera.bersaglio { box-shadow: inset 0 0 0 3px var(--pergamena); background: rgba(255, 198, 90, .25); }
+.fiamma > .ritocco[data-sposta] #cmd-sposta { outline: 2px solid var(--oro); outline-offset: 2px; }
+.ritocco .tasto:disabled { opacity: .4; cursor: not-allowed; background: none; }
 </style>
 </head>
 <body>
@@ -518,6 +535,7 @@ button { font: inherit; color: inherit; }
     <div class="foglio" id="foglio">
       <canvas class="foglio-tela" id="foglio-tela" aria-hidden="true"></canvas>
       <ul class="tessere" id="tessere" aria-label="Il collage"></ul>
+      <div class="maniglie" id="maniglie" aria-hidden="true"></div>
       <canvas class="foglio-fuoco" id="foglio-fuoco" hidden aria-hidden="true"></canvas>
     </div>
   </div>
@@ -599,6 +617,9 @@ button { font: inherit; color: inherit; }
   <div class="ritocco" id="ritocco" role="group" aria-labelledby="ritocco-titolo" hidden>
     <p class="ritocco-titolo" id="ritocco-titolo"></p>
     <button type="button" class="tasto" id="cmd-ferma">Ferma qui</button>
+    <button type="button" class="tasto" id="cmd-sposta">Sposta</button>
+    <button type="button" class="tasto" id="cmd-ingrandisci">Ingrandisci</button>
+    <button type="button" class="tasto" id="cmd-rimpicciolisci">Rimpicciolisci</button>
     <button type="button" class="tasto" id="cmd-togli">Togli dal collage</button>
     <p class="ritocco-nota" id="ritocco-nota" hidden></p>
     <button type="button" class="tasto" id="cmd-chiudi-ritocco">Chiudi</button>
@@ -676,7 +697,7 @@ button { font: inherit; color: inherit; }
 
 <dialog class="scheda" id="scheda-info" aria-labelledby="titolo-info">
   <h2 id="titolo-info" tabindex="-1">Phoenix NeoCollage</h2>
-  <p class="scheda-versione">Versione 1.4.0</p>
+  <p class="scheda-versione">Versione 1.5.0</p>
   <h3>Come si usa</h3>
   <ol class="scheda-elenco">
     <li><strong>Il cielo.</strong> Apri la cartella delle tue foto: diventano stelle, raccolte in costellazioni. Scegli una costellazione, oppure le stelle una per una. Col mouse puoi anche trascinare un riquadro sopra più stelle.</li>
@@ -3171,6 +3192,86 @@ function componiConFermi(elementi, regole, vecchie, fermi) {
   return { tessere: tutto ? tessereDaAlbero(tutto, elementi, A) : tessere, seme: regole.seme, costo: 0 };
 }
 
+// ---- La bottega (B2): spostare e ingrandire a mano.
+// Spostare scambia due foto nei loro posti; ingrandire sposta un taglio, così una foto cresce e la vicina si stringe.
+
+// Due foto si scambiano il posto
+function scambiaFoglie(albero, a, b) {
+  if (albero.foto !== undefined) return { foto: albero.foto === a ? b : albero.foto === b ? a : albero.foto };
+  return { ...albero, a: scambiaFoglie(albero.a, a, b), b: scambiaFoglie(albero.b, a, b) };
+}
+
+const fotoSotto = (n, elenco = []) => { if (n.foto !== undefined) elenco.push(n.foto); else { fotoSotto(n.a, elenco); fotoSotto(n.b, elenco); } return elenco; };
+
+// Tutti i tagli, con il loro riquadro e la linea (in frazioni del foglio)
+function tagliDi(albero, box = { x: 0, y: 0, w: 1, h: 1 }, elenco = []) {
+  if (albero.foto !== undefined) return elenco;
+  const f = albero.f;
+  elenco.push({ nodo: albero, box });
+  if (albero.taglio === 'v') {
+    tagliDi(albero.a, { ...box, w: box.w * f }, elenco);
+    tagliDi(albero.b, { ...box, x: box.x + box.w * f, w: box.w * (1 - f) }, elenco);
+  } else {
+    tagliDi(albero.a, { ...box, h: box.h * f }, elenco);
+    tagliDi(albero.b, { ...box, y: box.y + box.h * f, h: box.h * (1 - f) }, elenco);
+  }
+  return elenco;
+}
+
+// Come sta ogni foto in un albero: grande abbastanza, e con la parte importante intera?
+const LATO_MINIMO = 0.12; // in frazioni dell'altezza del foglio
+function statoFoto(albero, elementi, A) {
+  const posti = disponiAlbero(albero), stato = new Map();
+  for (const e of elementi) {
+    const k = posti.get(e.id), t = ritaglioFoto(e, { w: k.w * A, h: k.h });
+    stato.set(e.id, { lato: Math.min(k.w * A, k.h), intera: !e.parte || (e.parte.w <= t.w + 1e-9 && e.parte.h <= t.h + 1e-9) });
+  }
+  return stato;
+}
+// Un albero va bene se nessuna foto diventa troppo piccola e nessuna perde la parte importante che aveva intera
+function alberoValido(albero, elementi, A, prima) {
+  for (const [id, s] of statoFoto(albero, elementi, A)) {
+    const p = prima.get(id);
+    if (s.lato < Math.min(LATO_MINIMO, p.lato) - 1e-9) return false;
+    if (p.intera && !s.intera) return false;
+  }
+  return true;
+}
+
+// Fin dove si può spostare un taglio: [minimo, massimo] di f, partendo da dove sta ora
+function limitiTaglio(albero, nodo, elementi, A) {
+  const prima = statoFoto(albero, elementi, A), f0 = nodo.f, passo = 0.004;
+  const prova = (f) => { nodo.f = f; const ok = alberoValido(albero, elementi, A, prima); nodo.f = f0; return ok; };
+  let lo = f0, hi = f0;
+  while (lo - passo > 0.02 && prova(lo - passo)) lo -= passo;
+  while (hi + passo < 0.98 && prova(hi + passo)) hi += passo;
+  return [lo, hi];
+}
+
+// Una foto più grande (verso = 1) o più piccola (verso = -1): si sposta il taglio più vicino che si può spostare.
+// I tagli sopra le foto ferme non si toccano. Torna il nuovo albero, oppure null se non si può.
+function cresciFoto(albero, id, verso, elementi, A, fermi) {
+  const copia = JSON.parse(JSON.stringify(albero));
+  const strada = [];
+  const cerca = (n) => {
+    if (n.foto !== undefined) return n.foto === id;
+    if (cerca(n.a)) { strada.push({ n, lato: 'a' }); return true; }
+    if (cerca(n.b)) { strada.push({ n, lato: 'b' }); return true; }
+    return false;
+  };
+  if (!cerca(copia)) return null;
+  for (const { n, lato } of strada) {
+    if (fotoSotto(n).some((k) => fermi.has(k))) continue;
+    const [lo, hi] = limitiTaglio(copia, n, elementi, A);
+    const su = (lato === 'a') === (verso > 0); // f cresce?
+    const meta = su ? Math.min(hi, n.f + 0.06) : Math.max(lo, n.f - 0.06);
+    if (Math.abs(meta - n.f) < 0.003) continue;
+    n.f = meta;
+    return copia;
+  }
+  return null;
+}
+
 // ---- 92-fusione.js
 // La fusione morbida (tappa 7): le foto si incontrano lungo cuciture che seguono le loro forme.
 // Ogni foto si allunga un poco sotto le vicine. Nella striscia comune la cucitura passa dove
@@ -3991,7 +4092,8 @@ const fiamma = {
   opzioni: { formato: '3:2', verticale: false, libera: [30, 20], dpi: 300, quante: 0, atmosfera: 'naturali', sfumatura: 'larga', bordi: 'mossi', sfondo: 'foto', colore: '#e8dfcf', ordine: 'libero' },
   stampa: [],
   // la bottega (B1): le foto ferme con il fermaglio, e quelle tolte dal collage
-  bottega: { fermi: new Set(), tolte: new Set() },
+  // ritoccato: il collage è stato cambiato a mano (B2), e cambiando formato si tengono i ritocchi
+  bottega: { fermi: new Set(), tolte: new Set(), ritoccato: false },
 };
 const proporzioneFoglio = () => proporzioneDi(fiamma.opzioni);
 
@@ -4040,7 +4142,7 @@ function accendiFiamma() {
 
 // nuova: un collage nuovo, con la fenice e l'annuncio. Altrimenti si ricompone lo stesso seme
 // con le opzioni cambiate, in silenzio.
-function componiFiamma({ nuova = true } = {}) {
+function componiFiamma({ nuova = true, tieni = false } = {}) {
   const accese = cenere.braci.filter((b) => b.accesa);
   const { fermi, tolte } = fiamma.bottega;
   for (const id of tolte) if (!accese.some((b) => b.foto.id === id)) tolte.delete(id);
@@ -4072,8 +4174,14 @@ function componiFiamma({ nuova = true } = {}) {
     const stessi = ripresa.collage && ripresa.collage.tessere.length === ids.size && ripresa.collage.tessere.every((t) => ids.has(t.id));
     ripresa.ricomposto = !stessi;
     fiamma.collage = stessi ? ripresa.collage : componiCollage(fiamma.elementi, { ...regole, seme: ripresa.collage?.seme ?? 1 });
-  } else if (!nuova && fiamma.collage) fiamma.collage = componi(fiamma.collage.seme);
-  else {
+  } else if (!nuova && fiamma.collage) {
+    // cambiando formato, un collage ritoccato a mano tiene i suoi tagli: cambiano solo le misure
+    const ids = new Set(fiamma.elementi.map((e) => e.id));
+    const albero = tieni && fiamma.bottega.ritoccato && vecchie.length === ids.size && vecchie.every((t) => ids.has(t.id)) ? alberoDaTessere(vecchie) : null;
+    fiamma.collage = albero ? { ...fiamma.collage, tessere: tessereDaAlbero(albero, fiamma.elementi, regole.proporzione) } : componi(fiamma.collage.seme);
+    if (!albero) fiamma.bottega.ritoccato = false;
+  } else {
+    fiamma.bottega.ritoccato = false;
     for (let prova = 0; prova < 6; prova++) {
       const seme = (Math.random() * 4294967296) >>> 0;
       fiamma.collage = componi(seme);
@@ -4140,6 +4248,7 @@ function posizionaTessere(pezzi = null) {
     li.style.left = `${r.x * 100}%`; li.style.top = `${r.y * 100}%`;
     li.style.width = `${r.w * 100}%`; li.style.height = `${r.h * 100}%`;
   }
+  preparaManiglie(!pezzi);
 }
 
 // Il perché di un posto, in parole semplici
@@ -4550,17 +4659,17 @@ function mostraSfondo() {
 // Cambiare il formato, il numero di foto o l'ordine ricompone il collage con lo stesso seme
 // (la frase si ricorda fino alla fine del disegno: se arriva l'avviso per la stampa, si dicono insieme, e l'una non copre l'altra)
 let fraseOpzione = '';
-function ricomponi(frase) {
+function ricomponi(frase, tieni = false) {
   if (!fiamma.collage) return;
   nascondiNuvola();
   fraseOpzione = frase || '';
-  componiFiamma({ nuova: false });
+  componiFiamma({ nuova: false, tieni });
   if (frase) annuncia(frase);
 }
 function cambiaFormato(nuove) {
   Object.assign(fiamma.opzioni, nuove);
   mostraFormato();
-  ricomponi(`Formato ${parlaMisura(fiamma.opzioni)}.`);
+  ricomponi(`Formato ${parlaMisura(fiamma.opzioni)}.`, true);
 }
 sceltaFormato.addEventListener('change', () => cambiaFormato({ formato: sceltaFormato.value }));
 for (const r of document.querySelectorAll('input[name="op-verso"]')) {
@@ -4736,6 +4845,8 @@ mostraOpzioni();
 // Un clic (o Invio) su una foto apre il menu: «Ferma qui» la tiene ferma con il fermaglio mentre
 // «Un'altra fiamma» rifà il resto; «Togli dal collage» la toglie, e il suo posto va alle vicine.
 // «Rimetti una foto» riporta una foto tolta, nel posto più grande. Tutto si fa anche con la tastiera.
+// B2: si trascina una foto sopra un'altra per scambiarle; si trascina il confine fra due foto per cambiarne la misura.
+// Con la tastiera: «Sposta» e poi una freccia; «Ingrandisci» e «Rimpicciolisci».
 const ritocco = document.getElementById('ritocco');
 const ritoccoTitolo = document.getElementById('ritocco-titolo');
 const ritoccoNota = document.getElementById('ritocco-nota');
@@ -4744,7 +4855,12 @@ const tastoTogli = document.getElementById('cmd-togli');
 const tastoRimetti = document.getElementById('cmd-rimetti');
 const pannelloRimetti = document.getElementById('pannello-rimetti');
 const elencoRimetti = document.getElementById('rimetti-elenco');
+const tastoSposta = document.getElementById('cmd-sposta');
+const tastoIngrandisci = document.getElementById('cmd-ingrandisci');
+const tastoRimpicciolisci = document.getElementById('cmd-rimpicciolisci');
+const maniglie = document.getElementById('maniglie');
 let fotoInRitocco = null;
+let appenaTrascinato = false;
 
 const nomeInCollage = (id) => nomeSenzaEstensione(cenere.braci.find((b) => b.foto.id === id).foto);
 
@@ -4776,8 +4892,14 @@ function aggiornaRitocco() {
   if (e?.ruolo === 'protagonista') nota = 'La protagonista resta nel collage. Per cambiarla, torna alla cenere.';
   else if (fiamma.elementi.length <= 2) nota = 'Nel collage restano almeno due foto.';
   tastoTogli.disabled = !!nota;
-  ritoccoNota.textContent = nota;
-  ritoccoNota.hidden = !nota;
+  const fermaNota = ferma ? 'È ferma: per spostarla o cambiarne la misura, togli il fermaglio.' : '';
+  for (const b of [tastoSposta, tastoIngrandisci, tastoRimpicciolisci]) b.disabled = ferma;
+  delete ritocco.dataset.sposta;
+  diNota([fermaNota, nota].filter(Boolean).join(' '));
+}
+function diNota(testo) {
+  ritoccoNota.textContent = testo;
+  ritoccoNota.hidden = !testo;
 }
 
 function chiudiRitocco(tornaAllaFoto = true) {
@@ -4789,11 +4911,12 @@ function chiudiRitocco(tornaAllaFoto = true) {
 }
 
 // Dopo un ritocco: le tessere nuove, il disegno, e la frase che lo dice
-function dopoRitocco(frase, fuoco = null) {
+function dopoRitocco(frase, fuoco = null, conFuoco = true) {
   preparaTessere();
   aggiornaRimetti();
   fraseAllaFine(frase, frase);
   disegnaFoglio();
+  if (!conFuoco) return;
   const li = fuoco !== null ? elencoTessere.querySelector(`[data-foto="${fuoco}"]`) : elencoTessere.firstElementChild;
   if (li) { for (const k of elencoTessere.children) k.tabIndex = k === li ? 0 : -1; li.focus({ preventScroll: true }); }
 }
@@ -4820,14 +4943,26 @@ tastoTogli.addEventListener('click', () => {
   fiamma.elementi = fiamma.elementi.filter((e) => e.id !== id);
   fiamma.braci = fiamma.braci.filter((b) => b.foto.id !== id);
   fiamma.collage = { ...fiamma.collage, tessere: tessereDaAlbero(senzaFoglia(albero, id), fiamma.elementi, proporzioneFoglio()) };
+  fiamma.bottega.ritoccato = true;
   dopoRitocco(`Ho tolto «${nome}» dal collage: il suo posto è andato alle vicine. «Rimetti una foto» la riporta.`);
 });
 
 document.getElementById('cmd-chiudi-ritocco').addEventListener('click', () => chiudiRitocco());
-ritocco.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); chiudiRitocco(); } });
+ritocco.addEventListener('keydown', (e) => {
+  if (ritocco.dataset.sposta) {
+    const verso = { ArrowLeft: 'sinistra', ArrowRight: 'destra', ArrowUp: 'su', ArrowDown: 'giu' }[e.key];
+    if (verso) { e.preventDefault(); spostaVerso(fotoInRitocco, verso); return; }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); aggiornaRitocco(); annuncia('Non la sposto.'); tastoSposta.focus(); return; }
+  }
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); chiudiRitocco(); }
+});
 // un clic fuori dal menu lo chiude
 document.addEventListener('pointerdown', (e) => { if (!ritocco.hidden && !ritocco.contains(e.target) && !tesseraDi(e.target)) chiudiRitocco(false); });
-elencoTessere.addEventListener('click', (e) => { const li = tesseraDi(e.target); if (li) apriRitocco(li); });
+elencoTessere.addEventListener('click', (e) => {
+  if (appenaTrascinato) { appenaTrascinato = false; return; }
+  const li = tesseraDi(e.target);
+  if (li) apriRitocco(li);
+});
 elencoTessere.addEventListener('keydown', (e) => {
   const li = tesseraDi(e.target);
   if (li && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); apriRitocco(li); }
@@ -4873,8 +5008,234 @@ elencoRimetti.addEventListener('click', (e) => {
   fiamma.braci = [...fiamma.braci, brace];
   const A = proporzioneFoglio();
   fiamma.collage = { ...fiamma.collage, tessere: tessereDaAlbero(conFoglia(albero, id, fiamma.bottega.fermi, A), fiamma.elementi, A) };
+  fiamma.bottega.ritoccato = true;
   dopoRitocco(`Ho rimesso «${nomeInCollage(id)}» nel collage, nel posto più grande.`, id);
 });
+
+
+// ---- B2: spostare e ingrandire
+const fermaAncora = (id) => fiamma.bottega.fermi.has(id);
+function alberoOra() { return fiamma.collage ? alberoDaTessere(fiamma.collage.tessere) : null; }
+function metti(albero) {
+  fiamma.collage = { ...fiamma.collage, tessere: tessereDaAlbero(albero, fiamma.elementi, proporzioneFoglio()) };
+  fiamma.bottega.ritoccato = true;
+}
+function diciOra(frase) { fiammaStato.textContent = frase; annuncia(frase); }
+
+// Scambiare due foto
+function scambia(a, b, conFuoco = true) {
+  if (a === b) return;
+  if (fermaAncora(a) || fermaAncora(b)) {
+    const ferma = fermaAncora(a) ? a : b;
+    diciOra(`«${nomeInCollage(ferma)}» è ferma con il fermaglio: per spostarla, togli prima il fermaglio.`);
+    return;
+  }
+  const albero = alberoOra();
+  if (!albero) return;
+  chiudiRitocco(false);
+  metti(scambiaFoglie(albero, a, b));
+  dopoRitocco(`Ho scambiato «${nomeInCollage(a)}» e «${nomeInCollage(b)}».`, a, conFuoco);
+}
+
+// La foto vicina da una parte: quella che tocca di più il lato
+function vicinaVerso(id, verso) {
+  const ts = fiamma.collage.tessere, t = ts.find((x) => x.id === id), eps = 1e-6;
+  let meglio = null, tocco = 0;
+  for (const u of ts) {
+    if (u.id === id) continue;
+    let l = 0;
+    if (verso === 'destra' && Math.abs(u.x - (t.x + t.w)) < eps) l = Math.min(t.y + t.h, u.y + u.h) - Math.max(t.y, u.y);
+    if (verso === 'sinistra' && Math.abs(u.x + u.w - t.x) < eps) l = Math.min(t.y + t.h, u.y + u.h) - Math.max(t.y, u.y);
+    if (verso === 'giu' && Math.abs(u.y - (t.y + t.h)) < eps) l = Math.min(t.x + t.w, u.x + u.w) - Math.max(t.x, u.x);
+    if (verso === 'su' && Math.abs(u.y + u.h - t.y) < eps) l = Math.min(t.x + t.w, u.x + u.w) - Math.max(t.x, u.x);
+    if (l > tocco + eps) { tocco = l; meglio = u.id; }
+  }
+  return meglio;
+}
+const PAROLE_VERSO = { sinistra: 'a sinistra', destra: 'a destra', su: 'sopra', giu: 'sotto' };
+function spostaVerso(id, verso) {
+  const altra = vicinaVerso(id, verso);
+  if (altra === null) { diNota(`Non c'è nessuna foto ${PAROLE_VERSO[verso]}. Prova un'altra freccia, oppure Esc.`); annuncia(ritoccoNota.textContent); return; }
+  scambia(id, altra);
+}
+tastoSposta.addEventListener('click', () => {
+  ritocco.dataset.sposta = 'si';
+  diNota('Premi una freccia: la scambio con la foto vicina da quella parte. Esc annulla.');
+  annuncia(ritoccoNota.textContent);
+});
+
+// Ingrandire e rimpicciolire, un passo alla volta: il menu resta aperto
+let attesaRitocco = 0;
+function cresci(verso) {
+  const id = fotoInRitocco, albero = alberoOra();
+  if (!albero) return;
+  const nuovo = cresciFoto(albero, id, verso, fiamma.elementi, proporzioneFoglio(), fiamma.bottega.fermi);
+  const nome = nomeInCollage(id);
+  if (!nuovo) {
+    diNota(verso > 0
+      ? `«${nome}» non può crescere di più: le vicine diventerebbero troppo piccole, o perderebbero la loro parte importante.`
+      : `«${nome}» non può diventare più piccola senza perdere la sua parte importante.`);
+    annuncia(ritoccoNota.textContent);
+    return;
+  }
+  metti(nuovo);
+  delete ritocco.dataset.sposta;
+  diNota('');
+  aggiornaTessereSulPosto();
+  anteprimaFoglio();
+  clearTimeout(attesaRitocco);
+  const frase = verso > 0 ? `«${nome}» è più grande.` : `«${nome}» è più piccola.`;
+  annuncia(frase);
+  attesaRitocco = setTimeout(() => { fraseAllaFine(frase); disegnaFoglio(); }, 350);
+}
+tastoIngrandisci.addEventListener('click', () => cresci(1));
+tastoRimpicciolisci.addEventListener('click', () => cresci(-1));
+
+// Le tessere al nuovo posto, con il loro perché, senza rifarle (il fuoco e il menu restano)
+function aggiornaTessereSulPosto() {
+  posizionaTessere();
+  for (const li of elencoTessere.children) {
+    const t = fiamma.collage.tessere.find((x) => x.id === Number(li.dataset.foto));
+    li.querySelector('span').textContent = perchePosto(t) + (fermaAncora(t.id) ? ' È ferma con il fermaglio: «Un\'altra fiamma» la lascia qui.' : '');
+  }
+}
+
+// Un'anteprima veloce, con le miniature e i tagli dritti, mentre si trascina; poi il disegno vero
+function anteprimaFoglio() {
+  if (fiamma.stile !== 'morbido') return;
+  fiamma.giro++;
+  const Wp = foglioTela.width, Hp = foglioTela.height, g = foglioTela.getContext('2d');
+  const tessere = fiamma.collage.tessere, celle = celleDi(tessere, Wp, Hp);
+  tessere.forEach((t, i) => {
+    const img = fiamma.immagini.get(t.id)?.bitmap, c = celle[i], q = t.taglio;
+    if (img) g.drawImage(img, q.x * img.width, q.y * img.height, q.w * img.width, q.h * img.height, c.x0, c.y0, c.x1 - c.x0, c.y1 - c.y0);
+  });
+  tingiTela(g, Wp, Hp);
+}
+
+// ---- Trascinare una foto sopra un'altra
+let presa = null;
+elencoTessere.addEventListener('pointerdown', (e) => {
+  const li = tesseraDi(e.target);
+  // col dito il foglio scorre: si sposta dal menu
+  if (!li || e.button !== 0 || e.pointerType === 'touch' || foglio.classList.contains('in-volo')) return;
+  presa = { li, x: e.clientX, y: e.clientY, va: false, bersaglio: null, pointerId: e.pointerId };
+});
+elencoTessere.addEventListener('pointermove', (e) => {
+  if (!presa || e.pointerId !== presa.pointerId) return;
+  if (!presa.va) {
+    if (Math.hypot(e.clientX - presa.x, e.clientY - presa.y) < 6) return;
+    presa.va = true;
+    presa.li.setPointerCapture(e.pointerId);
+    presa.li.classList.add('trascinata');
+    foglio.classList.add('in-bottega');
+    nascondiNuvola();
+    chiudiRitocco(false);
+  }
+  const sotto = document.elementsFromPoint(e.clientX, e.clientY).map(tesseraDi).find((x) => x && x !== presa.li) || null;
+  if (sotto !== presa.bersaglio) {
+    presa.bersaglio?.classList.remove('bersaglio');
+    sotto?.classList.add('bersaglio');
+    presa.bersaglio = sotto;
+  }
+});
+function lasciaPresa(e, annulla = false) {
+  if (!presa || e.pointerId !== presa.pointerId) return;
+  const { li, va, bersaglio } = presa;
+  presa = null;
+  if (!va) return;
+  appenaTrascinato = true;
+  setTimeout(() => { appenaTrascinato = false; }, 0);
+  li.classList.remove('trascinata');
+  bersaglio?.classList.remove('bersaglio');
+  foglio.classList.remove('in-bottega');
+  if (!annulla && bersaglio) scambia(Number(li.dataset.foto), Number(bersaglio.dataset.foto), false);
+}
+elencoTessere.addEventListener('pointerup', (e) => lasciaPresa(e));
+elencoTessere.addEventListener('pointercancel', (e) => lasciaPresa(e, true));
+
+// ---- Le maniglie sui confini: si trascinano col mouse, e una foto cresce mentre la vicina si stringe
+let tagliOra = [];
+function preparaManiglie(visibili) {
+  if (manigliaPresa) return;
+  maniglie.replaceChildren();
+  tagliOra = [];
+  if (!visibili || !fiamma.collage) return;
+  const albero = alberoOra();
+  if (!albero) return;
+  tagliOra = tagliDi(albero);
+  tagliOra.forEach(({ nodo, box }, k) => {
+    if (fotoSotto(nodo).some((id) => fermaAncora(id))) return; // un confine che muoverebbe una foto ferma non si tocca
+    const m = document.createElement('div');
+    m.className = `maniglia maniglia-${nodo.taglio}`;
+    m.dataset.taglio = k;
+    posizionaManiglia(m, nodo, box);
+    maniglie.append(m);
+  });
+  maniglie.albero = albero;
+}
+function posizionaManiglia(m, nodo, box) {
+  if (nodo.taglio === 'v') {
+    m.style.left = `${(box.x + box.w * nodo.f) * 100}%`; m.style.top = `${box.y * 100}%`; m.style.height = `${box.h * 100}%`; m.style.width = '';
+  } else {
+    m.style.top = `${(box.y + box.h * nodo.f) * 100}%`; m.style.left = `${box.x * 100}%`; m.style.width = `${box.w * 100}%`; m.style.height = '';
+  }
+}
+let manigliaPresa = null;
+maniglie.addEventListener('pointerdown', (e) => {
+  const m = e.target.closest('.maniglia');
+  if (!m || e.button !== 0) return;
+  e.preventDefault();
+  const albero = maniglie.albero, { nodo, box } = tagliOra[Number(m.dataset.taglio)];
+  const [lo, hi] = limitiTaglio(albero, nodo, fiamma.elementi, proporzioneFoglio());
+  manigliaPresa = { m, albero, nodo, box, lo, hi, f0: nodo.f, pointerId: e.pointerId, quadro: 0 };
+  m.setPointerCapture(e.pointerId);
+  m.classList.add('presa');
+  foglio.classList.add('in-bottega');
+  nascondiNuvola();
+  chiudiRitocco(false);
+});
+maniglie.addEventListener('pointermove', (e) => {
+  const p = manigliaPresa;
+  if (!p || e.pointerId !== p.pointerId) return;
+  const r = foglio.getBoundingClientRect();
+  const f = p.nodo.taglio === 'v'
+    ? ((e.clientX - r.left) / r.width - p.box.x) / p.box.w
+    : ((e.clientY - r.top) / r.height - p.box.y) / p.box.h;
+  p.nodo.f = Math.min(p.hi, Math.max(p.lo, f));
+  if (p.quadro) return;
+  p.quadro = requestAnimationFrame(() => {
+    p.quadro = 0;
+    if (manigliaPresa !== p) return;
+    fiamma.collage = { ...fiamma.collage, tessere: tessereDaAlbero(p.albero, fiamma.elementi, proporzioneFoglio()) };
+    posizionaTessere();
+    // i confini dentro le due parti si spostano con loro
+    const nuovi = tagliDi(p.albero);
+    tagliOra.forEach((vecchio, k) => {
+      const ora = nuovi.find((x) => x.nodo === vecchio.nodo), mm = maniglie.querySelector(`[data-taglio="${k}"]`);
+      if (ora) { vecchio.box = ora.box; if (mm) posizionaManiglia(mm, ora.nodo, ora.box); }
+    });
+    anteprimaFoglio();
+  });
+});
+function lasciaManiglia(e) {
+  const p = manigliaPresa;
+  if (!p || e.pointerId !== p.pointerId) return;
+  cancelAnimationFrame(p.quadro);
+  manigliaPresa = null;
+  p.m.classList.remove('presa');
+  foglio.classList.remove('in-bottega');
+  if (Math.abs(p.nodo.f - p.f0) < 0.002) { p.nodo.f = p.f0; preparaManiglie(fiamma.stile === 'morbido'); return; }
+  metti(p.albero);
+  const ai = (n) => fotoSotto(n).map((id) => `«${nomeInCollage(id)}»`);
+  const da = ai(p.nodo.a), db = ai(p.nodo.b);
+  const frase = da.length === 1 && db.length === 1
+    ? `Ho cambiato la misura di ${da[0]} e ${db[0]}.`
+    : 'Ho cambiato la misura delle foto ai due lati del confine.';
+  dopoRitocco(frase, null, false);
+}
+maniglie.addEventListener('pointerup', lasciaManiglia);
+maniglie.addEventListener('pointercancel', lasciaManiglia);
 
 // ---- 97-fenice.js
 // La fenice (tappa 9): mentre il collage si forma, le braci girano in un vortice, la fenice sale
@@ -5160,14 +5521,14 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && volo.att
 // I salvataggi dopo il primo aggiornano lo stesso file. Dove il browser non sa scrivere nelle
 // cartelle, il file si scarica. Aprendo una cartella con un progetto, l'app chiede se riaprirlo.
 const FORMATO_PROGETTO = 1;
-const VERSIONE_APP = '1.4.0';
+const VERSIONE_APP = '1.5.0';
 const progetto = { file: null, nome: '', firma: null, salvando: false, portatile: false, inAttesa: null };
 const schedaProgetti = document.getElementById('scheda-progetti');
 const elencoProgetti = document.getElementById('elenco-progetti');
 
 function nuovaCartellaPerIlProgetto() {
   progetto.file = null; progetto.nome = ''; progetto.firma = null; progetto.portatile = false;
-  fiamma.bottega = { fermi: new Set(), tolte: new Set() };
+  fiamma.bottega = { fermi: new Set(), tolte: new Set(), ritoccato: false };
 }
 
 // ---- Ciò che il progetto ricorda
@@ -5200,7 +5561,7 @@ function nucleoDelProgetto() {
     protagonista: indice.has(cenere.protagonista) ? indice.get(cenere.protagonista) : null,
     stile: fiamma.stile, accordo: fiamma.accordo, opzioni: { ...fiamma.opzioni },
     collage: collageNelFile(fiamma.collage, indice),
-    bottega: { fermi: tra(fiamma.bottega.fermi), tolte: tra(fiamma.bottega.tolte) },
+    bottega: { fermi: tra(fiamma.bottega.fermi), tolte: tra(fiamma.bottega.tolte), ritoccato: fiamma.bottega.ritoccato },
   };
 }
 const firmaProgetto = () => JSON.stringify(nucleoDelProgetto());
@@ -5404,7 +5765,7 @@ async function riapriProgetto(p) {
   fiamma.stile = STILI.includes(d.stile) ? d.stile : 'morbido';
   for (const r of document.querySelectorAll('input[name="stile"]')) r.checked = r.value === fiamma.stile;
   fiamma.accordo = !!d.accordo;
-  fiamma.bottega = { fermi: new Set(ids(d.bottega?.fermi)), tolte: new Set(ids(d.bottega?.tolte)) };
+  fiamma.bottega = { fermi: new Set(ids(d.bottega?.fermi)), tolte: new Set(ids(d.bottega?.tolte)), ritoccato: !!d.bottega?.ritoccato };
   tastoAccordo.setAttribute('aria-pressed', String(fiamma.accordo));
   // i progetti fatti prima della versione 1.1 restano com'erano: sfumatura stretta
   fiamma.opzioni = { ...fiamma.opzioni, sfumatura: 'stretta', bordi: 'mossi', ...(d.opzioni || {}) };

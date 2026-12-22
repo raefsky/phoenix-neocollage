@@ -1,4 +1,4 @@
-// Prova della bottega: tappa B1 (il fermaglio, togli e rimetti) e tappa B2 (spostare e ingrandire).
+// Prova della bottega: tappa B1 (il fermaglio, togli e rimetti), B2 (spostare e ingrandire) e B3 (la parte importante).
 //   node strumenti/prova-bottega.mjs [cartella-immagini]
 // Prima i calcoli da soli (i tagli ritrovati, le foto ferme, togliere e rimettere), poi la bottega nell'app.
 import { readFileSync } from 'node:fs';
@@ -6,7 +6,11 @@ import { createRequire } from 'node:module';
 import { servi } from './servi.mjs';
 import { scriviFotoProva } from './foto-prova.mjs';
 
-const { chromium } = createRequire(import.meta.url)('playwright');
+const richiedi = createRequire(import.meta.url);
+const { chromium } = richiedi('playwright');
+// axe-core controlla l'accessibilità del menu e della finestra del cerchio; se non c'è, si salta e lo si dice
+let percorsoAxe = process.env.AXE_CORE || '';
+if (!percorsoAxe) { try { percorsoAxe = richiedi.resolve('axe-core/axe.min.js'); } catch { percorsoAxe = ''; } }
 const immagini = process.argv[2];
 
 let falliti = 0;
@@ -129,6 +133,12 @@ const disegnato = async () => {
 };
 const tessere = () => app.$$eval('.tessera', (l) => l.map((li) => ({ id: li.dataset.foto, nome: li.getAttribute('aria-label'), ferma: li.classList.contains('ferma'), x: parseFloat(li.style.left), y: parseFloat(li.style.top), w: parseFloat(li.style.width), h: parseFloat(li.style.height), perche: li.querySelector('span').textContent })));
 const annuncio = () => app.locator('#annuncio').textContent();
+async function axe(dove) {
+  if (!percorsoAxe) { console.log(`--   axe-core non c'è: salto il controllo di ${dove}`); return; }
+  if (!await app.evaluate(() => !!window.axe)) await app.addScriptTag({ path: percorsoAxe });
+  const r = await app.evaluate(() => axe.run());
+  controlla(r.violations.length === 0, `axe non trova problemi di accessibilità ${dove}`, r.violations.map((v) => `${v.id}: ${v.nodes.length}`).join(', '));
+}
 const vicino = (a, b) => ['x', 'y', 'w', 'h'].every((k) => Math.abs(a[k] - b[k]) < 0.01);
 const copertoApp = (l) => Math.abs(l.reduce((s, t) => s + t.w * t.h, 0) - 10000) < 1;
 
@@ -147,6 +157,7 @@ const scelta = prima.find((t) => t !== protagonista);
 await app.click(`.tessera[data-foto="${scelta.id}"]`);
 controlla(await app.isVisible('#ritocco'), 'un clic su una foto apre il menu dei ritocchi');
 controlla(await app.textContent('#ritocco-titolo') === scelta.nome, 'il menu dice di quale foto si tratta', scelta.nome);
+await axe('nel menu dei ritocchi');
 controlla(await app.evaluate(() => document.activeElement.id) === 'cmd-ferma', 'il fuoco va al primo tasto del menu');
 await app.click('#cmd-ferma');
 await app.waitForTimeout(150);
@@ -225,8 +236,9 @@ const boxDi = (l, id) => l.find((t) => t.id === id);
     ['ArrowDown', (t) => Math.abs(t.y - (a.y + a.h)) < 0.05 && t.x < a.x + a.w - 0.05 && t.x + t.w > a.x + 0.05],
     ['ArrowLeft', (t) => Math.abs(t.x + t.w - a.x) < 0.05 && t.y < a.y + a.h - 0.05 && t.y + t.h > a.y + 0.05],
     ['ArrowUp', (t) => Math.abs(t.y + t.h - a.y) < 0.05 && t.x < a.x + a.w - 0.05 && t.x + t.w > a.x + 0.05]]) {
-    const vicine = l.filter((t) => t.id !== a.id && t.id !== scelta.id && vicina(t));
-    if (!vicine.length) continue;
+    // una direzione dove la vicina non è la foto ferma (con lei lo scambio non si fa)
+    const vicine = l.filter((t) => t.id !== a.id && vicina(t));
+    if (!vicine.length || vicine.some((t) => t.id === scelta.id)) continue;
     await app.focus(`.tessera[data-foto="${a.id}"]`);
     await app.keyboard.press('Enter');
     await app.click('#cmd-sposta');
@@ -332,6 +344,76 @@ const boxDi = (l, id) => l.find((t) => t.id === id);
   controlla(dopo.every((t) => vicino(t, boxDi(l, t.id))), 'cambiando formato e tornando indietro, i ritocchi a mano restano');
 }
 
+// ---------- B3: la parte importante, con un cerchio ----------
+let fotoParte;
+{
+  const l = await tessere();
+  const a = l.find((t) => t.id !== scelta.id);
+  fotoParte = a;
+  await app.focus(`.tessera[data-foto="${a.id}"]`);
+  await app.keyboard.press('Enter');
+  await app.click('#cmd-parte');
+  await app.waitForSelector('#cerchio-finestra:not([hidden])');
+  controlla(await app.textContent('#cerchio-titolo') === `La parte importante di «${a.nome}»`, '«Parte importante» apre la foto con il cerchio', await app.textContent('#cerchio-titolo'));
+  controlla(await app.evaluate(() => document.activeElement.id) === 'cerchio-palco', 'il fuoco va sulla foto, dove le frecce muovono il cerchio');
+  controlla(await app.isDisabled('#cmd-cerchio-occhio'), 'all\'inizio «Torna a quella dell\'occhio» è spento: la parte è già quella');
+  await app.waitForTimeout(300);
+  if (immagini) await app.locator('#fiamma').screenshot({ path: `${immagini}/b3-cerchio.png` });
+  await axe('nella finestra del cerchio');
+  await app.focus('#cerchio-palco');
+  const primo = await app.evaluate(() => { const c = document.getElementById('cerchio'); return { x: c.offsetLeft, w: c.offsetWidth }; });
+  for (let k = 0; k < 4; k++) await app.keyboard.press('ArrowRight');
+  await app.keyboard.press('-');
+  const dopo = await app.evaluate(() => { const c = document.getElementById('cerchio'); return { x: c.offsetLeft, w: c.offsetWidth, dove: document.getElementById('cerchio-dove').textContent }; });
+  controlla(dopo.x + dopo.w / 2 > primo.x + primo.w / 2 && dopo.w < primo.w, 'le frecce spostano il cerchio e il tasto − lo rimpicciolisce');
+  controlla(/^Il cerchio è .+, e prende /.test(dopo.dove), 'il lettore di schermo sente dove sta il cerchio', dopo.dove);
+  // il fuoco resta nella finestra
+  for (let k = 0; k < 5; k++) await app.keyboard.press('Tab');
+  controlla(await app.evaluate(() => document.getElementById('cerchio-finestra').contains(document.activeElement)), 'con Tab il fuoco resta nella finestra');
+  await app.focus('#cerchio-palco');
+  await app.keyboard.press('Enter');
+  await disegnato();
+  controlla(await app.isHidden('#cerchio-finestra') && await app.evaluate(() => document.activeElement.dataset.foto) === a.id, 'Invio conferma, e il fuoco torna alla foto');
+  controlla(/Ho cambiato la parte importante di «/.test(await app.textContent('#fiamma-stato')), 'sotto il foglio si dice che la parte è cambiata');
+  const l2 = await tessere();
+  controlla(l2.every((t) => vicino(t, boxDi(l, t.id))), 'le foto restano al loro posto: cambia solo ciò che si vede');
+}
+{
+  // Col mouse: un cerchio nuovo, poi Esc che non cambia niente, poi «Torna a quella dell'occhio»
+  await app.click(`.tessera[data-foto="${fotoParte.id}"]`);
+  await app.click('#cmd-parte');
+  await app.waitForSelector('#cerchio-finestra:not([hidden])');
+  controlla(await app.isEnabled('#cmd-cerchio-occhio'), 'dopo il cambio si può tornare alla parte dell\'occhio');
+  const r = await app.locator('#cerchio-palco').boundingBox();
+  await app.mouse.move(r.x + r.width * 0.05, r.y + r.height * 0.1);
+  await app.mouse.down();
+  await app.mouse.move(r.x + r.width * 0.3, r.y + r.height * 0.4, { steps: 6 });
+  await app.mouse.up();
+  const c = await app.evaluate(() => { const c = document.getElementById('cerchio'), p = document.getElementById('cerchio-palco'); return { cx: (c.offsetLeft + c.offsetWidth / 2) / p.clientWidth, cy: (c.offsetTop + c.offsetHeight / 2) / p.clientHeight }; });
+  controlla(Math.abs(c.cx - 0.175) < 0.03 && Math.abs(c.cy - 0.25) < 0.03, 'trascinando fuori dal cerchio se ne disegna uno nuovo', `${c.cx.toFixed(2)}, ${c.cy.toFixed(2)}`);
+  await app.keyboard.press('Escape');
+  await app.waitForTimeout(120);
+  controlla(await app.isHidden('#cerchio-finestra') && /Non ho cambiato niente/.test(await annuncio()), 'Esc chiude senza cambiare niente');
+  await app.click(`.tessera[data-foto="${fotoParte.id}"]`);
+  await app.click('#cmd-parte');
+  await app.click('#cmd-cerchio-occhio');
+  await disegnato();
+  controlla(/Ho rimesso la parte importante che aveva scelto l'occhio/.test(await app.textContent('#fiamma-stato')), '«Torna a quella dell\'occhio» rimette la sua scelta');
+  // di nuovo una parte a mano, col mouse, per il progetto
+  await app.click(`.tessera[data-foto="${fotoParte.id}"]`);
+  await app.click('#cmd-parte');
+  await app.waitForSelector('#cerchio-finestra:not([hidden])');
+  for (let k = 0; k < 20; k++) await app.keyboard.press('-');
+  for (let k = 0; k < 10; k++) { await app.keyboard.press('Shift+ArrowLeft'); await app.keyboard.press('Shift+ArrowUp'); }
+  const r2 = await app.locator('#cerchio-palco').boundingBox();
+  await app.mouse.move(r2.x + r2.width * 0.6, r2.y + r2.height * 0.5);
+  await app.mouse.down();
+  await app.mouse.move(r2.x + r2.width * 0.95, r2.y + r2.height * 0.9, { steps: 6 });
+  await app.mouse.up();
+  await app.click('#cmd-cerchio-si');
+  await disegnato();
+}
+
 // Il progetto ricorda la bottega
 await app.click(`.tessera[data-foto="${via.id}"]`);
 await app.click('#cmd-togli');
@@ -343,6 +425,8 @@ const salvato = await app.evaluate(async () => {
   return JSON.parse(await (await (await d.getFileHandle('Phoenix.phoenix')).getFile()).text());
 });
 controlla(salvato.bottega?.fermi?.length === 1 && salvato.bottega?.tolte?.length === 1 && salvato.bottega?.ritoccato === true, 'il progetto ricorda la foto ferma, quella tolta e i ritocchi', JSON.stringify(salvato.bottega));
+const parte = salvato.bottega?.parti?.[0]?.[1];
+controlla(salvato.bottega?.parti?.length === 1 && parte.x + parte.w / 2 > 0.6 && parte.y + parte.h / 2 > 0.55, 'il progetto ricorda la parte importante disegnata a mano', JSON.stringify(salvato.bottega?.parti));
 
 controlla(fuori.length === 0, 'nessuna richiesta esce dal computer', fuori.join(' '));
 controlla(errori.length === 0, 'nessun errore nella pagina', errori.join(' | '));

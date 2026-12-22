@@ -141,3 +141,23 @@
 .tessera.bersaglio { box-shadow: inset 0 0 0 3px var(--pergamena); background: rgba(255, 198, 90, .25); }
 .fiamma > .ritocco[data-sposta] #cmd-sposta { outline: 2px solid var(--oro); outline-offset: 2px; }
 .ritocco .tasto:disabled { opacity: .4; cursor: not-allowed; background: none; }
+
+/* B3: il cerchio della parte importante */
+.fiamma > .cerchio-finestra { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: rgba(10, 8, 7, .82); }
+.fiamma > .cerchio-finestra[hidden] { display: none; }
+.cerchio-riquadro {
+  display: flex; flex-direction: column; gap: .7rem; max-width: min(92vw, 70rem); max-height: 94vh; padding: 1rem 1.2rem;
+  background: #1f1715; border: 1px solid rgba(255, 198, 90, .55); border-radius: 12px; box-shadow: 0 10px 50px rgba(0, 0, 0, .7);
+}
+.cerchio-titolo { margin: 0; font-family: Marcellus, serif; font-weight: 400; font-size: 1.35rem; color: var(--oro); }
+.cerchio-spiega { margin: 0; color: var(--pergamena); font-size: .95rem; line-height: 1.4; max-width: 52rem; }
+.cerchio-palco { position: relative; align-self: center; overflow: hidden; cursor: crosshair; touch-action: none; }
+.cerchio-palco:focus-visible { outline: 3px solid var(--oro); outline-offset: 3px; }
+.cerchio-foto { display: block; width: 100%; height: 100%; }
+.cerchio {
+  position: absolute; border: 3px solid var(--oro); border-radius: 50%; cursor: move; pointer-events: none;
+  box-shadow: 0 0 0 9999px rgba(10, 8, 7, .5), 0 0 12px rgba(255, 170, 60, .7);
+}
+.cerchio-tasti { display: flex; flex-wrap: wrap; gap: .5rem .8rem; justify-content: flex-end; }
+.cerchio-tasti .tasto:disabled { opacity: .4; cursor: not-allowed; background: none; }
+body.con-cerchio .piede { visibility: hidden; }

@@ -19,6 +19,13 @@ const annuncia = (testo) => { annuncio.textContent = ''; setTimeout(() => { annu
 const foto1 = (n, una, tante) => (n === 1 ? una : tante.replace('#', n));
 
 const tastoFotoSciolte = document.getElementById('cmd-scegli-foto');
+const tastoApriAltro = document.getElementById('cmd-apri-altro');
+// Le altre strade, quando la cartella non si apre: la stessa cartella in un altro modo, o le foto una per una
+function altreStrade(si) { tastoFotoSciolte.hidden = !si; tastoApriAltro.hidden = !si || !window.showDirectoryPicker; }
+tastoApriAltro.addEventListener('click', async () => {
+  const scelta = await scegliCartellaAltroModo();
+  if (scelta) await caricaCartellaSenzaSilenzi(scelta);
+});
 tastoFotoSciolte.addEventListener('click', async () => {
   const scelta = await scegliFotoSciolte();
   if (scelta) await caricaCartellaSenzaSilenzi(scelta);
@@ -32,15 +39,15 @@ async function apriCartella() {
     mostraSoglia(e.name === 'NotAllowedError'
       ? 'Il browser non mi ha dato il permesso di leggere la cartella. Riprova e scegli «Visualizza file».'
       : `Non sono riuscito ad aprire la cartella. Riprova, oppure scegline un'altra. ${dettaglioErrore(e)}`);
-    tastoFotoSciolte.hidden = false;
+    altreStrade(true);
     return;
   }
   // Nessuna cartella: chiusa la finestra, o il browser non l'ha voluta aprire. Mai il silenzio: si dice che cosa fare.
   // (dal cielo già aperto, chi annulla resta dov'era)
   if (!scelta) {
     if (!volta.hidden) return;
-    mostraSoglia('Nessuna cartella aperta. Se il browser ha detto che la cartella non si può aprire (succede con Download, Documenti o Desktop interi), metti le foto in una cartella tua, lì dentro, e scegli quella. Oppure usa «Scegli le foto», qui sotto.');
-    tastoFotoSciolte.hidden = false;
+    mostraSoglia('Nessuna cartella aperta. A volte Edge e Chrome non vogliono aprire una cartella, per esempio dentro Download. Prova con «Apri la cartella in un altro modo», qui sotto: scegli la stessa cartella, e il browser chiede se caricare i file. Le foto restano comunque sul tuo computer. Oppure usa «Scegli le foto».');
+    altreStrade(true);
     return;
   }
   await caricaCartellaSenzaSilenzi(scelta);
@@ -52,7 +59,7 @@ async function caricaCartellaSenzaSilenzi(scelta) {
   try { return await caricaCartella(scelta); } catch (e) {
     document.getElementById('cmd-apri').disabled = false;
     mostraSoglia(`Qualcosa si è rotto mentre guardavo le foto. Riprova, oppure usa «Scegli le foto», qui sotto. ${dettaglioErrore(e)}`);
-    tastoFotoSciolte.hidden = false;
+    altreStrade(true);
     return false;
   }
 }
@@ -60,10 +67,10 @@ async function caricaCartellaSenzaSilenzi(scelta) {
 // Guarda le foto di una cartella scelta (o di un progetto portatile) e mostra il cielo.
 // Torna true se il cielo c'è.
 async function caricaCartella(scelta) {
-  tastoFotoSciolte.hidden = true;
+  altreStrade(false);
   if (!scelta.file.length) {
     mostraSoglia(fraseSenzaFoto(scelta));
-    tastoFotoSciolte.hidden = false;
+    altreStrade(true);
     return false;
   }
   mostraSoglia(`Sto guardando le foto: 0 di ${scelta.file.length}.`);
@@ -75,7 +82,7 @@ async function caricaCartella(scelta) {
   tasto.disabled = false;
   if (!foto.length) {
     mostraSoglia(scelta.sciolte ? 'Le foto che hai scelto non si aprono. Prova con altre.' : `Le foto della cartella «${scelta.nome}» non si aprono. Prova con un'altra, oppure con «Scegli le foto».`);
-    tastoFotoSciolte.hidden = false;
+    altreStrade(true);
     return false;
   }
   for (const f of cielo.foto) URL.revokeObjectURL(f.miniatura);

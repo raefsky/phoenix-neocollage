@@ -24,7 +24,13 @@ async function scegliCartella() {
       throw e;
     }
   }
-  // I browser senza showDirectoryPicker scelgono la cartella con il selettore di file
+  return scegliCartellaAltroModo();
+}
+
+// L'altro modo: la finestra del browser per caricare una cartella. Serve ai browser senza showDirectoryPicker,
+// e a Edge e Chrome quando non vogliono aprire una cartella (per esempio dentro Download).
+// Il browser chiede se «caricare» i file: restano comunque sul computer, perché l'app non ha nessun server.
+function scegliCartellaAltroModo() {
   return new Promise((ok) => {
     const scelta = document.createElement('input');
     scelta.type = 'file'; scelta.multiple = true; scelta.webkitdirectory = true;

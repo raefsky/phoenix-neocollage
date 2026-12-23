@@ -51,7 +51,7 @@ const elenco = Array.from({ length: N }, (_, i) => {
   const verticale = i % 5 === 0;
   return {
     nome: `foto ${String(i + 1).padStart(4, '0')}.jpg`, scena: SCENE[i % SCENE.length],
-    w: verticale ? 1500 : 2000, h: verticale ? 2000 : 1500,
+    w: verticale ? 1500 : 2000, h: verticale ? 2000 : 1500, variante: i + 1,
     data: `2026:07:${due(1 + Math.floor(i / 40))} ${due(8 + Math.floor((i % 40) / 4))}:${due((i * 7) % 60)}:00`,
   };
 });
@@ -129,11 +129,18 @@ for (const t of await app.$$('.nome-costellazione[aria-pressed="false"]')) await
 controlla(await app.textContent('#scelta-testo') === `Hai scelto ${N} foto.`, 'il cielo dice quante foto sono scelte');
 await app.click('#cmd-cadere');
 await app.waitForSelector('#cenere:not([hidden])');
-await app.waitForTimeout(500);
+// il setaccio (tappa S2) guarda tutte le mille miniature, poi accende le scelte
+const t1 = Date.now();
+await app.waitForFunction(() => /Ne ho accese/.test(document.getElementById('misura-avviso').textContent), null, { timeout: 120000 });
+const setaccio = (Date.now() - t1) / 1000;
+controlla(setaccio < 40, 'il setaccio guarda tutte le mille braci in poco tempo', `${setaccio.toFixed(1)} s`);
 const braci = await app.$$eval('.brace', (l) => l.length);
 const accese = await app.$$eval('.brace', (l) => l.filter((b) => !b.classList.contains('spenta')).length);
-controlla(braci === N && accese === 30, 'nella cenere arrivano tutte, e ne restano accese trenta', `${accese} accese su ${braci}`);
+controlla(braci === N && accese === 30, 'nella cenere arrivano tutte, e il setaccio ne accende trenta', `${accese} accese su ${braci}`);
 controlla(/al massimo 30/.test(await app.textContent('#misura-avviso')), 'l\'app dice perché ne ha accese solo trenta');
+await app.waitForFunction(() => /su \d+/.test(document.getElementById('occhio-stato').textContent), null, { timeout: 60000 });
+const stato = await app.textContent('#occhio-stato');
+controlla(Number(/su (\d+)/.exec(stato)[1]) <= 40, 'l\'occhio guarda solo quaranta braci, non mille', stato);
 
 // La festa: trecento foto in un pomeriggio, una ogni due minuti, senza nessuna pausa lunga
 const festa = Array.from({ length: 300 }, (_, i) => ({

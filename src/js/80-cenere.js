@@ -17,6 +17,8 @@ const sguardo = document.getElementById('sguardo');
 const cenere = {
   braci: [], spente: new Set(), toccate: new Set(), giudicate: new Set(), protagonista: null,
   cartella: null, cadendo: false,
+  // il motivo di ogni brace lasciata spenta dal setaccio (tappa S2), id → frase
+  motivi: new Map(),
 };
 
 function braciAccese() { return cenere.braci.filter((b) => b.accesa).length; }
@@ -24,8 +26,10 @@ function braciAccese() { return cenere.braci.filter((b) => b.accesa).length; }
 // ---- Dal cielo alla cenere
 function faiCadere() {
   fermaCaduta();
+  fermaSetaccio();
   if (cenere.cartella !== cielo.nomeCartella + cielo.foto.length) {
     cenere.spente = new Set(); cenere.toccate = new Set(); cenere.giudicate = new Set(); cenere.protagonista = null;
+    cenere.motivi = new Map();
     cenere.cartella = cielo.nomeCartella + cielo.foto.length;
     for (const { bitmap } of fiamma.immagini.values()) bitmap.close?.();
     fiamma.immagini.clear();
@@ -38,10 +42,15 @@ function faiCadere() {
     const r = s.getBoundingClientRect();
     partenze.set(Number(s.dataset.foto), { x: r.left + r.width / 2, y: r.top + r.height / 2 });
   }
-  // Più di 30: restano accese 30 foto sparse nel tempo, le altre si spengono
+  // Più di 30: il setaccio sceglie quali accendere (tappa S2). Intanto restano accese solo quelle
+  // riaccese a mano un'altra volta. Senza lavoratori, come prima: 30 foto sparse nel tempo.
   let accese = scelte.filter((f) => !cenere.spente.has(f.id));
   let avviso = '';
-  if (accese.length > MASSIMO_BRACI) {
+  const conSetaccio = accese.length > MASSIMO_BRACI && 'Worker' in window;
+  if (conSetaccio) {
+    accese = accese.filter((f) => cenere.toccate.has(f.id)).slice(0, MASSIMO_BRACI);
+    avviso = `Hai scelto ${scelte.length} foto: un collage ne tiene al massimo ${MASSIMO_BRACI}. Il setaccio le guarda tutte e sceglie quali accendere.`;
+  } else if (accese.length > MASSIMO_BRACI) {
     const tenute = new Set();
     for (let i = 0; i < MASSIMO_BRACI; i++) tenute.add(accese[Math.round(i * (accese.length - 1) / (MASSIMO_BRACI - 1))].id);
     accese = accese.filter((f) => tenute.has(f.id));
@@ -62,7 +71,7 @@ function faiCadere() {
   annuncia(`Le foto sono cadute e sono diventate braci: ${n === 1 ? 'una accesa' : `${n} accese`} su ${scelte.length}.${avviso ? ` ${avviso}` : ''}`);
   document.getElementById('titolo-cenere').focus({ preventScroll: true });
   animaCaduta(partenze);
-  avviaOcchio();
+  if (conSetaccio) avviaSetaccio(); else avviaOcchio();
 }
 
 function tornaAlCielo() {
@@ -70,7 +79,13 @@ function tornaAlCielo() {
   fermaCaduta();
   fermaOcchio();
   nascondiSguardo();
-  for (const b of cenere.braci) { if (b.accesa) cenere.spente.delete(b.foto.id); else cenere.spente.add(b.foto.id); }
+  // se il setaccio non aveva ancora scelto, si ricordano solo le braci toccate a mano
+  const aMeta = setaccio.inCorso;
+  fermaSetaccio();
+  for (const b of cenere.braci) {
+    if (aMeta && !cenere.toccate.has(b.foto.id)) continue;
+    if (b.accesa) cenere.spente.delete(b.foto.id); else cenere.spente.add(b.foto.id);
+  }
   sezioneCenere.hidden = true;
   volta.hidden = false;
   disponiFirmamento();
@@ -254,6 +269,7 @@ function accendi(b) {
   b.accesa = true;
   b.spentaDallOcchio = null;
   cenere.toccate.add(b.foto.id);
+  riaccesaDalSetaccio(b);
   scintille(b.tasto, 10);
   misuraAvviso.textContent = '';
   ridaiRuoli();
@@ -374,10 +390,11 @@ new ResizeObserver(() => {
 // ---- L'occhio sulle braci: guarda ogni foto e lo dice a parole
 let giudiziOcchio = new Map();
 function avviaOcchio() {
-  const elenco = cenere.braci.map((b) => b.foto);
-  const fatte = () => cenere.braci.filter((b) => sguardoDi(b.foto) !== undefined || b.sguardoFallito).length;
+  // l'occhio guarda le braci, tranne quelle lasciate spente dal setaccio
+  const elenco = daGuardare().map((b) => b.foto);
+  const fatte = () => daGuardare().filter((b) => sguardoDi(b.foto) !== undefined || b.sguardoFallito).length;
   const aggiorna = () => {
-    const n = fatte(), tutte = cenere.braci.length;
+    const n = fatte(), tutte = daGuardare().length;
     occhioStato.textContent = (n < tutte ? `L'occhio guarda le braci: ${n} su ${tutte}.` : `L'occhio ha guardato tutte le braci. ${cenere.riassunto ? `${cenere.riassunto} ` : ''}Passa sopra a una brace per sapere perché.`)
       + (occhio.conModelli ? '' : ' Senza i modelli, che si scaricano la prima volta, l\'occhio vede solo nitidezza e luce.');
   };
@@ -393,11 +410,11 @@ function avviaOcchio() {
     giudiziOcchio = giudicaInsieme(elenco);
     for (const k of cenere.braci) mostraSguardoBrace(k);
     aggiorna();
-    const prossima = cenere.braci.find((k) => sguardoDi(k.foto) === undefined && !k.sguardoFallito);
+    const prossima = daGuardare().find((k) => sguardoDi(k.foto) === undefined && !k.sguardoFallito);
     prossima?.tasto?.classList.add('guardata');
-    if (!concluso && fatte() === cenere.braci.length) {
+    if (!concluso && fatte() === daGuardare().length) {
       concluso = true;
-      const riassunto = concludiOcchio();
+      const riassunto = [concludiOcchio(), dopoOcchioSetaccio()].filter(Boolean).join(' ');
       for (const k of cenere.braci) { segnaBrace(k); mostraSguardoBrace(k); }
       posizionaBraci();
       aggiornaMisura(false);
@@ -415,7 +432,7 @@ function avviaOcchio() {
     if (partito === false && !sezioneCenere.hidden && occhio.giro !== null) occhioStato.textContent = 'Questo browser non permette all\'occhio di guardare le foto.';
     else if (!sezioneCenere.hidden) {
       aggiorna();
-      cenere.braci.find((k) => sguardoDi(k.foto) === undefined)?.tasto?.classList.add('guardata');
+      daGuardare().find((k) => sguardoDi(k.foto) === undefined)?.tasto?.classList.add('guardata');
     }
   });
 }
@@ -426,7 +443,13 @@ function mostraSguardoBrace(b) {
   if (!b.tasto) return;
   const r = sguardoDi(b.foto);
   const detto = b.tasto.querySelector(`#sguardo-${b.foto.id}`), parte = b.tasto.querySelector('.parte');
-  if (r === undefined && !b.sguardoFallito) { detto.textContent = 'L\'occhio non l\'ha ancora guardata.'; parte.hidden = true; return; }
+  if (r === undefined && !b.sguardoFallito) {
+    detto.textContent = setaccio.inCorso && !b.accesa ? 'Il setaccio la sta guardando.'
+      : !b.accesa && (cenere.motivi.has(b.foto.id) || b.riserva) ? perche(b) : 'L\'occhio non l\'ha ancora guardata.';
+    parte.hidden = true;
+    if (sguardo.dataset.foto === String(b.foto.id) && !sguardo.hidden) mostraSguardo(b);
+    return;
+  }
   const ruolo = perche(b);
   detto.textContent = `${ruolo ? `${ruolo} ` : ''}${descriviSguardo(r, giudiziOcchio.get(b.foto), nomeSenzaEstensione, b.accesa ? null : b.spentaDallOcchio?.startsWith('è mossa') ? 'mossa' : b.spentaDallOcchio ? 'doppione' : null)}`;
   b.tasto.classList.toggle('mossa', !!giudiziOcchio.get(b.foto)?.mossa);

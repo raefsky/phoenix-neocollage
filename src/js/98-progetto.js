@@ -42,6 +42,7 @@ function nucleoDelProgetto() {
     nomi: cielo.costellazioni.map((c) => ({ nome: c.nome, foto: c.foto.map((f) => f.nome).sort() })),
     accese: braci.filter((b) => b.accesa).map((b) => indice.get(b.foto.id)).sort((a, b) => a - b),
     spenteDallOcchio: braci.filter((b) => !b.accesa && b.spentaDallOcchio).map((b) => [indice.get(b.foto.id), b.spentaDallOcchio]),
+    spenteDalSetaccio: braci.filter((b) => !b.accesa && cenere.motivi.has(b.foto.id)).map((b) => [indice.get(b.foto.id), cenere.motivi.get(b.foto.id)]),
     toccate: tra(cenere.toccate), giudicate: tra(cenere.giudicate),
     protagonista: indice.has(cenere.protagonista) ? indice.get(cenere.protagonista) : null,
     stile: fiamma.stile, accordo: fiamma.accordo, opzioni: { ...fiamma.opzioni },
@@ -242,6 +243,7 @@ async function riapriProgetto(p) {
   cenere.spente = new Set(scelte.filter((id) => !accese.has(id)));
   cenere.toccate = new Set(ids(d.toccate));
   cenere.giudicate = new Set(ids(d.giudicate));
+  cenere.motivi = new Map((d.spenteDalSetaccio || []).filter(([i]) => idDi[i] != null).map(([i, m]) => [idDi[i], m]));
   cenere.protagonista = d.protagonista != null ? idDi[d.protagonista] ?? null : null;
   await Promise.all(d.foto.map(async (_, i) => {
     const f = cielo.foto.find((x) => x.id === idDi[i]);

@@ -27,6 +27,7 @@ function braciAccese() { return cenere.braci.filter((b) => b.accesa).length; }
 function faiCadere() {
   fermaCaduta();
   fermaSetaccio();
+  fermaBattesimo();
   if (cenere.cartella !== cielo.nomeCartella + cielo.foto.length) {
     cenere.spente = new Set(); cenere.toccate = new Set(); cenere.giudicate = new Set(); cenere.protagonista = null;
     cenere.motivi = new Map();
@@ -91,6 +92,7 @@ function tornaAlCielo() {
   disponiFirmamento();
   aggiornaScelta(false);
   document.getElementById('cmd-cadere').focus();
+  battezzaCielo();
 }
 
 // ---- Il carbone: un fondo scuro con crepe di brace sotto la cenere

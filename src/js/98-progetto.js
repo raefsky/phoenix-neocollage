@@ -233,7 +233,7 @@ async function riapriProgetto(p) {
       const dentro = (d.nomi || []).filter((x) => c.foto.every((f) => x.foto.includes(f.nome)));
       if (dentro.length === 1) salvato = dentro[0];
     }
-    if (salvato) c.nome = salvato.nome;
+    if (salvato) { c.nome = salvato.nome; c.fisso = true; }
   }
   // Le braci, la protagonista, ciò che l'occhio ha visto
   const scelte = ids(d.foto.map((_, i) => i));

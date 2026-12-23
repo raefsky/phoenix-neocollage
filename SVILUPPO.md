@@ -68,6 +68,7 @@ node strumenti/prova-bottega.mjs
 node strumenti/prova-progetto.mjs
 node strumenti/prova-portatile.mjs
 node strumenti/prova-esporta.mjs
+node strumenti/prova-tante.mjs
 node strumenti/prova-grandi.mjs
 node strumenti/prova-percorso.mjs
 ```
@@ -171,4 +172,6 @@ Il menu sta in `96b-bottega.js`; le foto ferme e quelle tolte stanno in `fiamma.
 Per la tappa B2, sempre in `90-disposizione.js`: `scambiaFoglie` scambia due foto nell'albero; `tagliDi` dà ogni taglio con il suo riquadro, per le maniglie; `statoFoto` e `alberoValido` controllano il lato minimo (`LATO_MINIMO`) e la parte importante; `limitiTaglio` trova fin dove si sposta un taglio; `cresciFoto` sposta il taglio più vicino che non tocca foto ferme. In `96b-bottega.js` le maniglie stanno in `#maniglie`, sopra le tessere, e si rifanno a ogni `posizionaTessere`; mentre si trascina, `anteprimaFoglio` disegna le miniature con i tagli dritti e ferma la fusione in corso. `fiamma.bottega.ritoccato` dice che il collage è stato cambiato a mano: allora, cambiando formato, `componiFiamma({ tieni: true })` tiene l'albero.
 
 Per la tappa B3, `96c-cerchio.js` apre la finestra `#cerchio-finestra`: il cerchio ha centro e raggio (in frazioni del lato corto della foto), e `riquadroDelCerchio` lo trasforma nel riquadro della parte importante, come quello dell'occhio. Le parti disegnate a mano stanno in `fiamma.bottega.parti`; `elementoDi` (in `95-fiamma.js`) le preferisce a quella dell'occhio, così valgono per il ritaglio, la disposizione e la sfumatura. Confermando, l'albero resta lo stesso e `tessereDaAlbero` rifà solo i ritagli. Mentre la finestra è aperta il resto della pagina è `inert`. `prova-bottega.mjs` controlla con axe il menu e la finestra, se c'è `AXE_CORE`.
+
+Per la tappa S1, il cielo con tante foto: in `70-volta.js` un `IntersectionObserver` dà la classe `lontana` alle costellazioni fuori dalla vista, e lì le stelle non scintillano. Lo scintillio cambia solo l'opacità (non più il filtro), così il browser non ridisegna gli aloni a ogni fotogramma; le stelle scelte stanno ferme. `aggiornaScelta` tocca solo gli attributi che cambiano. In `60-costellazioni.js`, una giornata con più di `MASSIMO_SENZA_PAUSE` foto (30) si divide anche senza una pausa di un'ora; le parti con lo stesso nome prendono l'ora del primo scatto. `prova-tante.mjs` apre mille foto e una festa di trecento, e misura tempi, fluidità e memoria (la memoria solo su Linux).
 

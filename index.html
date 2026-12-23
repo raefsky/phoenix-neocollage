@@ -166,7 +166,11 @@ button { font: inherit; color: inherit; }
   border: 1.5px dashed var(--oro); border-radius: 6px; background: rgba(255, 198, 90, .08);
 }
 .stella.nel-riquadro::before { opacity: 1; box-shadow: 0 0 8px 3px var(--luce), 0 0 22px 7px rgba(255, 198, 90, .55); }
-@keyframes scintilla { from { filter: brightness(.82); } to { filter: brightness(1.12); } }
+.costellazione.lontana .stella::before { animation-play-state: paused; }
+/* Lo scintillio cambia solo la trasparenza: il browser non deve ridisegnare l'alone a ogni fotogramma.
+   Le stelle scelte, toccate o nel riquadro stanno ferme e piene. */
+@keyframes scintilla { from { opacity: calc(var(--forza) * .72); } to { opacity: var(--forza); } }
+.stella:hover::before, .stella:focus-visible::before, .stella[aria-pressed="true"]::before, .stella.nel-riquadro::before { animation: none; }
 
 .etichetta {
   position: absolute; left: 0; right: 0;
@@ -734,7 +738,7 @@ body.con-cerchio .piede { visibility: hidden; }
 
 <dialog class="scheda" id="scheda-info" aria-labelledby="titolo-info">
   <h2 id="titolo-info" tabindex="-1">Phoenix NeoCollage</h2>
-  <p class="scheda-versione">Versione 1.6.0</p>
+  <p class="scheda-versione">Versione 1.7.0</p>
   <h3>Come si usa</h3>
   <ol class="scheda-elenco">
     <li><strong>Il cielo.</strong> Apri la cartella delle tue foto: diventano stelle, raccolte in costellazioni. Scegli una costellazione, oppure le stelle una per una. Col mouse puoi anche trascinare un riquadro sopra più stelle.</li>
@@ -1632,6 +1636,9 @@ function pngConDpi(byte, dpi) {
 // giornate vicine con poche foto si uniscono. Dentro una costellazione le stelle si ordinano per colore.
 const MASSIMO_COSTELLAZIONE = 20;
 const MINIMO_COSTELLAZIONE = 3;
+// Oltre questa misura una giornata si divide anche senza pause lunghe: una festa di trecento foto
+// farebbe una costellazione così fitta che le stelle non si potrebbero più scegliere una per una.
+const MASSIMO_SENZA_PAUSE = 30;
 const ORA = 3600 * 1000;
 const GIORNO = 24 * ORA;
 
@@ -1656,7 +1663,7 @@ function raccogliCostellazioni(foto) {
       // a parità di pausa si preferisce il taglio più vicino al centro
       if (p > pausa || (p === pausa && Math.abs(i - g.length / 2) < Math.abs(dove - g.length / 2))) { pausa = p; dove = i; }
     }
-    if (pausa < ORA) { divisi.push(g); return; }
+    if (pausa < ORA && g.length <= MASSIMO_SENZA_PAUSE) { divisi.push(g); return; }
     dividi(g.slice(0, dove)); dividi(g.slice(dove));
   };
   gruppi.forEach(dividi);
@@ -1687,6 +1694,17 @@ function raccogliCostellazioni(foto) {
     nome: nomeDaData(g.foto, g.parteDelGiorno),
     foto: [...g.foto].sort((a, b) => a.tinta - b.tinta),
   }));
+  // Più parti dello stesso momento di una giornata: si distinguono con l'ora del primo scatto.
+  // Altri nomi uguali prendono un numero.
+  const quanti = new Map();
+  for (const c of costellazioni) quanti.set(c.nome, (quanti.get(c.nome) || 0) + 1);
+  for (const c of costellazioni) {
+    const primo = c.foto.reduce((a, f) => (f.data < a ? f.data : a), c.foto[0].data);
+    const ultimo = c.foto.reduce((a, f) => (f.data > a ? f.data : a), c.foto[0].data);
+    if (quanti.get(c.nome) > 1 && gruppi[c.id].parteDelGiorno && chiaveGiorno(primo) === chiaveGiorno(ultimo)) {
+      c.nome += `, dalle ${primo.getHours()}:${String(primo.getMinutes()).padStart(2, '0')}`;
+    }
+  }
   const visti = new Map();
   for (const c of costellazioni) {
     const n = (visti.get(c.nome) || 0) + 1;
@@ -1865,8 +1883,14 @@ function mostraCielo(scartati) {
 }
 
 // ---- Disporre le costellazioni nel cielo
+// Le costellazioni lontane dalla vista non scintillano: con centinaia di stelle che pulsano tutte insieme
+// il cielo scorrerebbe a scatti. Quelle che si vedono (e un poco attorno) scintillano come sempre.
+const vistaCielo = new IntersectionObserver((voci) => {
+  for (const v of voci) v.target.classList.toggle('lontana', !v.isIntersecting);
+}, { root: firmamento, rootMargin: '200px 0px' });
 function disponiFirmamento() {
   nascondiAnteprima();
+  vistaCielo.disconnect();
   firmamento.replaceChildren();
   const larghezza = firmamento.clientWidth || window.innerWidth;
   const quante = cielo.costellazioni.length;
@@ -1885,7 +1909,9 @@ function disponiFirmamento() {
     // l'ultima riga, se non è piena, sta al centro
     const inRiga = Math.min(colonne, quante - riga * colonne);
     const x = margine + (colonne - inRiga) * lato / 2 + colonna * lato;
-    firmamento.append(disegnaCostellazione(c, x, y, lato, righe[riga], raggi[i]));
+    const g = disegnaCostellazione(c, x, y, lato, righe[riga], raggi[i]);
+    firmamento.append(g);
+    vistaCielo.observe(g);
   });
   y += righe[righe.length - 1] || 0;
   const fondo = document.createElement('div');
@@ -2039,13 +2065,17 @@ function costellazioneDi(elemento) {
   return g ? cielo.costellazioni.find((c) => String(c.id) === g.dataset.id) : null;
 }
 
+// Si cambia solo ciò che è cambiato: con centinaia di stelle, riscrivere tutto a ogni clic rallenta il cielo
+const premi = (el, si) => { const v = si ? 'true' : 'false'; if (el.getAttribute('aria-pressed') !== v) el.setAttribute('aria-pressed', v); };
 function aggiornaScelta(annunciare = true) {
-  for (const s of firmamento.querySelectorAll('.stella')) s.setAttribute('aria-pressed', cielo.scelte.has(Number(s.dataset.foto)) ? 'true' : 'false');
+  for (const s of firmamento.querySelectorAll('.stella')) premi(s, cielo.scelte.has(Number(s.dataset.foto)));
+  const perId = new Map(cielo.costellazioni.map((k) => [String(k.id), k]));
   for (const g of firmamento.querySelectorAll('.costellazione')) {
-    const c = cielo.costellazioni.find((k) => String(k.id) === g.dataset.id);
+    const c = perId.get(g.dataset.id);
     const prese = c.foto.filter((f) => cielo.scelte.has(f.id)).length;
-    g.querySelector('.nome-costellazione').setAttribute('aria-pressed', prese === c.foto.length ? 'true' : 'false');
-    g.classList.toggle('in-parte', prese > 0 && prese < c.foto.length);
+    premi(g.querySelector('.nome-costellazione'), prese === c.foto.length);
+    const inParte = prese > 0 && prese < c.foto.length;
+    if (g.classList.contains('in-parte') !== inParte) g.classList.toggle('in-parte', inParte);
   }
   const n = cielo.scelte.size;
   sceltaTesto.textContent = n === 0 ? 'Scegli una costellazione, oppure le stelle una per una. Col mouse puoi anche trascinare un riquadro sopra più stelle.'
@@ -5736,7 +5766,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && volo.att
 // I salvataggi dopo il primo aggiornano lo stesso file. Dove il browser non sa scrivere nelle
 // cartelle, il file si scarica. Aprendo una cartella con un progetto, l'app chiede se riaprirlo.
 const FORMATO_PROGETTO = 1;
-const VERSIONE_APP = '1.6.0';
+const VERSIONE_APP = '1.7.0';
 const progetto = { file: null, nome: '', firma: null, salvando: false, portatile: false, inAttesa: null };
 const schedaProgetti = document.getElementById('scheda-progetti');
 const elencoProgetti = document.getElementById('elenco-progetti');

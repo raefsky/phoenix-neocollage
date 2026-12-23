@@ -75,7 +75,11 @@
   border: 1.5px dashed var(--oro); border-radius: 6px; background: rgba(255, 198, 90, .08);
 }
 .stella.nel-riquadro::before { opacity: 1; box-shadow: 0 0 8px 3px var(--luce), 0 0 22px 7px rgba(255, 198, 90, .55); }
-@keyframes scintilla { from { filter: brightness(.82); } to { filter: brightness(1.12); } }
+.costellazione.lontana .stella::before { animation-play-state: paused; }
+/* Lo scintillio cambia solo la trasparenza: il browser non deve ridisegnare l'alone a ogni fotogramma.
+   Le stelle scelte, toccate o nel riquadro stanno ferme e piene. */
+@keyframes scintilla { from { opacity: calc(var(--forza) * .72); } to { opacity: var(--forza); } }
+.stella:hover::before, .stella:focus-visible::before, .stella[aria-pressed="true"]::before, .stella.nel-riquadro::before { animation: none; }
 
 .etichetta {
   position: absolute; left: 0; right: 0;

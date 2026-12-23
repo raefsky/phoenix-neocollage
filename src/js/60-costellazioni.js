@@ -3,6 +3,9 @@
 // giornate vicine con poche foto si uniscono. Dentro una costellazione le stelle si ordinano per colore.
 const MASSIMO_COSTELLAZIONE = 20;
 const MINIMO_COSTELLAZIONE = 3;
+// Oltre questa misura una giornata si divide anche senza pause lunghe: una festa di trecento foto
+// farebbe una costellazione così fitta che le stelle non si potrebbero più scegliere una per una.
+const MASSIMO_SENZA_PAUSE = 30;
 const ORA = 3600 * 1000;
 const GIORNO = 24 * ORA;
 
@@ -27,7 +30,7 @@ function raccogliCostellazioni(foto) {
       // a parità di pausa si preferisce il taglio più vicino al centro
       if (p > pausa || (p === pausa && Math.abs(i - g.length / 2) < Math.abs(dove - g.length / 2))) { pausa = p; dove = i; }
     }
-    if (pausa < ORA) { divisi.push(g); return; }
+    if (pausa < ORA && g.length <= MASSIMO_SENZA_PAUSE) { divisi.push(g); return; }
     dividi(g.slice(0, dove)); dividi(g.slice(dove));
   };
   gruppi.forEach(dividi);
@@ -58,6 +61,17 @@ function raccogliCostellazioni(foto) {
     nome: nomeDaData(g.foto, g.parteDelGiorno),
     foto: [...g.foto].sort((a, b) => a.tinta - b.tinta),
   }));
+  // Più parti dello stesso momento di una giornata: si distinguono con l'ora del primo scatto.
+  // Altri nomi uguali prendono un numero.
+  const quanti = new Map();
+  for (const c of costellazioni) quanti.set(c.nome, (quanti.get(c.nome) || 0) + 1);
+  for (const c of costellazioni) {
+    const primo = c.foto.reduce((a, f) => (f.data < a ? f.data : a), c.foto[0].data);
+    const ultimo = c.foto.reduce((a, f) => (f.data > a ? f.data : a), c.foto[0].data);
+    if (quanti.get(c.nome) > 1 && gruppi[c.id].parteDelGiorno && chiaveGiorno(primo) === chiaveGiorno(ultimo)) {
+      c.nome += `, dalle ${primo.getHours()}:${String(primo.getMinutes()).padStart(2, '0')}`;
+    }
+  }
   const visti = new Map();
   for (const c of costellazioni) {
     const n = (visti.get(c.nome) || 0) + 1;

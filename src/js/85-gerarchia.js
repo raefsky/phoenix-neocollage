@@ -8,6 +8,32 @@ function personeIn(r) {
   return Math.max(r.volti.length, r.chi.filter((c) => c.cosa === 'person' && c.quanto >= 0.5).length);
 }
 
+// Occhi e sorrisi di un volto, dalle misure del motore (decisione N8). null: non si sa.
+// Occhi chiusi solo se tutti e due mostrano appena la riga delle ciglia: chi strizza gli occhi ridendo non si punisce.
+function occhiChiusi(v) {
+  const m = v.misure;
+  if (!m || m.distanza < 30) return null;
+  return Math.max(...m.occhi) <= 0.09;
+}
+function sorride(v) {
+  const m = v.misure;
+  if (!m) return null;
+  return m.riga >= 0.05 || (m.denti >= 0.1 && m.larga >= 0.85) || m.larga >= 1;
+}
+
+// Una composizione che si guarda bene: la parte importante su un punto dei terzi, o al centro e un po' in alto.
+// Un volto toccato dal bordo è tagliato.
+function composizione(r) {
+  const p = r.parte;
+  if (!p) return { buona: false, tagliato: false };
+  const cx = p.x + p.w / 2, cy = p.y + p.h / 2;
+  const terzi = [1 / 3, 2 / 3].some((x) => [1 / 3, 2 / 3].some((y) => Math.hypot(cx - x, cy - y) < 0.1));
+  const centro = Math.abs(cx - 0.5) < 0.08 && cy >= 0.28 && cy <= 0.55;
+  const grandi = r.volti.filter((v) => Math.sqrt(v.w * v.h) >= 0.08);
+  const tagliato = grandi.some((v) => v.x < 0.005 || v.y < 0.005 || v.x + v.w > 0.995 || v.y + v.h > 0.995);
+  return { buona: (terzi || centro) && p.w * p.h < 0.6, tagliato };
+}
+
 // Quanto sono vivi i colori, dalla foto ridotta a 8×8 (la misura di Hasler e Süsstrunk)
 function vivacita(colori) {
   if (!colori) return 0;
@@ -32,6 +58,17 @@ function valutaFoto(r, giudizio, mediana, nomeDi) {
     punti += persone === 1 ? 12 : persone <= 6 ? 18 : 14;
     pregi.push(persone === 1 ? 'una persona' : persone <= 6 ? `${NUMERI[persone]} persone` : 'tante persone');
   }
+  // I sorrisi e gli occhi chiusi (decisione N8)
+  const sorrisi = r.volti.filter((v) => sorride(v)).length;
+  if (sorrisi) {
+    punti += Math.min(12, sorrisi * 4);
+    pregi.push(sorrisi === 1 ? 'un sorriso' : sorrisi <= 6 ? `${NUMERI[sorrisi]} sorrisi` : 'tanti sorrisi');
+  }
+  const chiusi = r.volti.filter((v) => occhiChiusi(v)).length;
+  if (chiusi) {
+    punti -= r.volti.length === 1 ? 12 : 8;
+    difetti.push(r.volti.length === 1 ? 'ha gli occhi chiusi' : chiusi === 1 ? 'qualcuno ha gli occhi chiusi' : `${NUMERI[Math.min(chiusi, 6)] || 'tanti'} hanno gli occhi chiusi`);
+  }
   const volto = Math.max(0, ...r.volti.map((v) => Math.sqrt(v.w * v.h)));
   if (volto >= 0.15) { punti += Math.min(12, volto * 40); pregi.push(r.volti.length > 1 ? 'volti in primo piano' : 'un volto in primo piano'); }
   // Il tema, se l'occhio lo riconosce con sicurezza
@@ -50,6 +87,11 @@ function valutaFoto(r, giudizio, mediana, nomeDi) {
   const vivi = vivacita(r.colori);
   punti += Math.min(6, vivi / 12);
   if (vivi >= 60) pregi.push('colori vivi');
+  // La bellezza: la composizione e lo sfondo morbido dietro un soggetto nitido
+  const { buona, tagliato } = composizione(r);
+  if (tagliato) { punti -= 6; difetti.push('un volto è tagliato dal bordo'); }
+  else if (buona) { punti += 3; pregi.push('ben composta'); }
+  if (r.parte?.da === 'persone' && r.profondita >= 2.5 && !giudizio?.mossa && rapporto > -0.4) { punti += 3; pregi.push('lo sfondo è morbido'); }
   // Tra due quasi uguali conta solo la migliore
   if (giudizio?.doppione) { punti -= 25; difetti.push(`è quasi uguale a «${nomeDi(giudizio.doppione)}», che è più nitida`); }
   return { punti: Math.round(punti * 10) / 10, pregi, difetti };
@@ -100,11 +142,13 @@ function perche(b) {
     return 'È spenta: non entrerà nel collage.';
   }
   const pregi = v?.pregi.length ? elenca(v.pregi.slice(0, 3)) : '';
+  // anche le foto scelte possono avere un difetto: si dice, per esempio «Però qualcuno ha gli occhi chiusi.»
+  const pero = v?.difetti.length ? ` Però ${elenca(v.difetti)}.` : '';
   if (b.ruolo === 'protagonista') {
     if (scelta) return 'È la protagonista: l\'hai scelta tu.';
-    return `È la protagonista${pregi ? `: ${pregi}` : ''}.`;
+    return `È la protagonista${pregi ? `: ${pregi}` : ''}.${pero}`;
   }
-  if (b.ruolo === 'comprimaria') return `È una comprimaria${pregi ? `: ${pregi}` : ''}.`;
+  if (b.ruolo === 'comprimaria') return `È una comprimaria${pregi ? `: ${pregi}` : ''}.${pero}`;
   if (b.ruolo === 'coro') {
     const difetti = v?.difetti.length ? elenca(v.difetti) : '';
     return `Fa parte del coro${difetti ? `: ${difetti}` : ''}.`;

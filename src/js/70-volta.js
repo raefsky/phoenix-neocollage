@@ -120,6 +120,7 @@ function mostraCielo(scartati) {
   aggiornaScelta(false);
   annuncia(`Ho trovato ${foto1(n, 'una foto', '# foto')} ${foto1(c, 'in una costellazione', 'in # costellazioni')}.`);
   document.getElementById('titolo-volta').focus({ preventScroll: true });
+  battezzaCielo();
 }
 
 // ---- Disporre le costellazioni nel cielo
@@ -479,6 +480,7 @@ function cominciaNome(matita) {
     const nuovo = campo.value.trim().replace(/\s+/g, ' ');
     if (tenere && nuovo && nuovo !== c.nome) {
       c.nome = nuovo;
+      c.fisso = true; // un nome scelto a mano non lo cambia più nessuno
       etichetta.querySelector('.nome-testo').textContent = nuovo;
       matita.setAttribute('aria-label', `Cambia il nome di «${nuovo}»`);
       annuncia(`Il nome ora è «${nuovo}».`);

@@ -78,6 +78,8 @@ function raccogliCostellazioni(foto) {
     visti.set(c.nome, n);
     if (n > 1) c.nome += ` (${n})`;
   }
+  // il nome dalla data resta da parte: il battesimo (tappa 4c) ci mette davanti ciò che si vede nelle foto
+  for (const c of costellazioni) c.nomeData = c.nome;
   return costellazioni;
 }
 

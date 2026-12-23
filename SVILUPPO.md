@@ -70,6 +70,7 @@ node strumenti/prova-portatile.mjs
 node strumenti/prova-esporta.mjs
 node strumenti/prova-tante.mjs
 node strumenti/prova-setaccio.mjs
+node strumenti/prova-battesimo.mjs
 node strumenti/prova-grandi.mjs
 node strumenti/prova-percorso.mjs
 ```
@@ -85,6 +86,8 @@ I modelli di intelligenza artificiale girano nel motore scritto in `motore/motor
 Nell'app l'occhio si prepara in `src/js/45-occhio.js`: due lavoratori, ciascuno con i tre modelli, guardano le braci appena cadute. Per ogni foto il motore trova i volti, che cosa mostra (modello A), persone, animali e oggetti (modello B), la nitidezza, la luce, la parte importante e un'impronta per i doppioni. I giudizi che dipendono da tutte le foto insieme, come «mossa» o «quasi uguale», si fanno nella pagina. I temi del modello A raccolgono le sue 1000 categorie in una trentina di cose da dire a parole.
 
 La pagina `prototipi/occhio.html` mette a confronto i due modelli sulle foto di una cartella. `prova-occhio.mjs` prova la pagina e l'occhio nell'app con le foto disegnate: i volti, la foto mossa, le due quasi uguali e la luce si trovano anche lì; i modelli A e B, fatti per le foto vere, sui disegni non riconoscono quasi niente, quindi per loro la prova controlla che rispondano, non che cosa rispondono.
+
+Il battesimo delle costellazioni (tappa 4c) sta in `src/js/72-battesimo.js`. Appena il cielo si apre, prende le tre foto più nitide di ogni costellazione con le misure veloci del setaccio (che restano in memoria e servono poi al setaccio) e le dà all'occhio. `temaComune` sceglie la cosa vista in almeno due foto su tre: un tema preciso vince sulle persone; per le persone dice «In compagnia» se ci sono gruppi, altrimenti «Le persone care». Il nome dalla data resta in `c.nomeData`; `c.fisso` segna i nomi cambiati a mano o tornati da un progetto, che non si toccano. Nella cenere `fermaBattesimo` lo ferma; tornando al cielo riprende solo le costellazioni non ancora battezzate. Sulle foto disegnate il modello A non riconosce i luoghi, quindi `prova-battesimo.mjs` prova i temi con sguardi inventati e, nell'app, che i nomi cambino, che il nome scritto a mano resti e che la cenere funzioni come prima.
 
 ## La gerarchia
 

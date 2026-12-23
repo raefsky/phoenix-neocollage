@@ -123,8 +123,14 @@ function mostraCielo(scartati) {
 }
 
 // ---- Disporre le costellazioni nel cielo
+// Le costellazioni lontane dalla vista non scintillano: con centinaia di stelle che pulsano tutte insieme
+// il cielo scorrerebbe a scatti. Quelle che si vedono (e un poco attorno) scintillano come sempre.
+const vistaCielo = new IntersectionObserver((voci) => {
+  for (const v of voci) v.target.classList.toggle('lontana', !v.isIntersecting);
+}, { root: firmamento, rootMargin: '200px 0px' });
 function disponiFirmamento() {
   nascondiAnteprima();
+  vistaCielo.disconnect();
   firmamento.replaceChildren();
   const larghezza = firmamento.clientWidth || window.innerWidth;
   const quante = cielo.costellazioni.length;
@@ -143,7 +149,9 @@ function disponiFirmamento() {
     // l'ultima riga, se non è piena, sta al centro
     const inRiga = Math.min(colonne, quante - riga * colonne);
     const x = margine + (colonne - inRiga) * lato / 2 + colonna * lato;
-    firmamento.append(disegnaCostellazione(c, x, y, lato, righe[riga], raggi[i]));
+    const g = disegnaCostellazione(c, x, y, lato, righe[riga], raggi[i]);
+    firmamento.append(g);
+    vistaCielo.observe(g);
   });
   y += righe[righe.length - 1] || 0;
   const fondo = document.createElement('div');
@@ -297,13 +305,17 @@ function costellazioneDi(elemento) {
   return g ? cielo.costellazioni.find((c) => String(c.id) === g.dataset.id) : null;
 }
 
+// Si cambia solo ciò che è cambiato: con centinaia di stelle, riscrivere tutto a ogni clic rallenta il cielo
+const premi = (el, si) => { const v = si ? 'true' : 'false'; if (el.getAttribute('aria-pressed') !== v) el.setAttribute('aria-pressed', v); };
 function aggiornaScelta(annunciare = true) {
-  for (const s of firmamento.querySelectorAll('.stella')) s.setAttribute('aria-pressed', cielo.scelte.has(Number(s.dataset.foto)) ? 'true' : 'false');
+  for (const s of firmamento.querySelectorAll('.stella')) premi(s, cielo.scelte.has(Number(s.dataset.foto)));
+  const perId = new Map(cielo.costellazioni.map((k) => [String(k.id), k]));
   for (const g of firmamento.querySelectorAll('.costellazione')) {
-    const c = cielo.costellazioni.find((k) => String(k.id) === g.dataset.id);
+    const c = perId.get(g.dataset.id);
     const prese = c.foto.filter((f) => cielo.scelte.has(f.id)).length;
-    g.querySelector('.nome-costellazione').setAttribute('aria-pressed', prese === c.foto.length ? 'true' : 'false');
-    g.classList.toggle('in-parte', prese > 0 && prese < c.foto.length);
+    premi(g.querySelector('.nome-costellazione'), prese === c.foto.length);
+    const inParte = prese > 0 && prese < c.foto.length;
+    if (g.classList.contains('in-parte') !== inParte) g.classList.toggle('in-parte', inParte);
   }
   const n = cielo.scelte.size;
   sceltaTesto.textContent = n === 0 ? 'Scegli una costellazione, oppure le stelle una per una. Col mouse puoi anche trascinare un riquadro sopra più stelle.'

@@ -12,7 +12,7 @@ const esiti = join(qui, 'esiti');
 mkdirSync(esiti, { recursive: true });
 
 // L'ordine del percorso: dalle fondamenta alla prova di tutto il percorso
-const ORDINE = ['fondamenta', 'cielo', 'cenere', 'occhio', 'gerarchia', 'disposizione', 'morbido', 'sfumatura', 'sparse', 'fenice', 'opzioni', 'bottega', 'progetto', 'portatile', 'esporta', 'grandi', 'percorso'];
+const ORDINE = ['fondamenta', 'cielo', 'cenere', 'occhio', 'gerarchia', 'disposizione', 'morbido', 'sfumatura', 'sparse', 'fenice', 'opzioni', 'bottega', 'progetto', 'portatile', 'esporta', 'grandi', 'tante', 'percorso'];
 const trovate = readdirSync(qui).filter((f) => /^prova-.+\.mjs$/.test(f) && f !== 'prova-tutte.mjs').map((f) => f.slice(6, -4));
 const prove = [...ORDINE.filter((p) => trovate.includes(p)), ...trovate.filter((p) => !ORDINE.includes(p)).sort()];
 

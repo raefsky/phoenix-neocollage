@@ -64,12 +64,15 @@ node strumenti/prova-sfumatura.mjs
 node strumenti/prova-sparse.mjs
 node strumenti/prova-fenice.mjs
 node strumenti/prova-opzioni.mjs
+node strumenti/prova-bottega.mjs
 node strumenti/prova-progetto.mjs
 node strumenti/prova-portatile.mjs
 node strumenti/prova-esporta.mjs
 node strumenti/prova-grandi.mjs
 node strumenti/prova-percorso.mjs
 ```
+
+Alcune prove misurano un tempo o guardano collage fatti a caso. Una prova così deve dire la stessa cosa a ogni giro, anche su una macchina lenta o occupata: altrimenti, quando fallisce, non si sa più se c'è un errore. Per questo `prova-morbido.mjs` dà al primo disegno, che legge le foto dai file, un limite largo (5 secondi) e prende il migliore di tre ridisegni per il limite stretto (3 secondi). `prova-opzioni.mjs` guarda la media di sei collage per l'ordine nel tempo e accetta fino all'8% di foto fuori posto, contro il 30-60% dell'ordine libero; la regola stessa si prova con precisione nei calcoli, senza il caso.
 
 Le foto di prova sono disegnate dal codice in `strumenti/foto-prova.mjs`: quindici foto in tre giornate, di forme diverse, con la data di scatto scritta dentro come fa una fotocamera, più due foto quasi uguali e una mossa. `scriviFoto` scrive un elenco qualsiasi, anche foto senza data o in PNG. Mai foto vere di persone.
 

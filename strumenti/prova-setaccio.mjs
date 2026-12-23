@@ -79,9 +79,10 @@ await contesto.route('**/*', (route) => {
 const app = await contesto.newPage();
 const errori = [];
 app.on('pageerror', (e) => errori.push(e.message));
+app.on('dialog', (d) => d.accept());
 await app.addInitScript(() => {
   localStorage.setItem('phoenix-effetti', 'no');
-  window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Setaccio');
+  window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle(window.__cartella || 'Setaccio');
 });
 await app.goto(url);
 
@@ -182,6 +183,31 @@ await app.click('#cmd-fiamma');
 await app.waitForSelector('#fiamma:not([hidden])', { timeout: 60000 });
 await app.waitForFunction(() => document.querySelectorAll('#foglio .tessera').length >= 2, null, { timeout: 120000 })
   .then(() => controlla(true, 'dalla cenere setacciata nasce il collage'), () => controlla(false, 'dalla cenere setacciata nasce il collage'));
+
+// «Accendi la fiamma» premuto subito, mentre il setaccio sta ancora guardando: la fiamma aspetta e poi parte da sola
+const altre = Array.from({ length: 45 }, (_, i) => ({
+  nome: `altra ${due(i + 1)}.jpg`, scena: SCENE[(i * 5) % SCENE.length], w: 1200, h: 900, variante: 200 + i,
+  data: `2026:09:${due(1 + Math.floor(i / 15))} ${due(9 + (i % 15) % 10)}:${due((i * 13) % 60)}:00`,
+}));
+await scriviFoto(app, 'Subito', altre);
+await app.evaluate(() => { window.__cartella = 'Subito'; });
+await app.click('#cmd-torna-cenere').catch(() => {});
+await app.waitForSelector('#cenere:not([hidden])', { timeout: 10000 }).catch(() => {});
+await app.click('#cmd-torna-cielo');
+await app.waitForSelector('#volta:not([hidden])');
+await app.click('#cmd-altra-cartella');
+await app.waitForFunction(() => document.querySelectorAll('.stella').length === 45, null, { timeout: 60000 });
+for (const t of await app.$$('.nome-costellazione')) await t.click();
+await app.click('#cmd-cadere');
+await app.waitForSelector('#cenere:not([hidden])');
+await app.click('#cmd-fiamma');
+const attesa = await app.textContent('#misura-avviso');
+controlla(/Aspetto che il setaccio/.test(attesa), 'premendo «Accendi la fiamma» mentre il setaccio guarda, l\'app dice che aspetta', attesa);
+await app.waitForFunction(() => /Ne ho accese/.test(document.getElementById('misura-avviso').textContent) || !document.getElementById('fiamma').hidden, null, { timeout: 60000 }).catch(() => {});
+const promessa = await app.textContent('#misura-avviso');
+controlla(/Quando l'occhio ha finito, accendo la fiamma/.test(promessa) || await app.isVisible('#fiamma'), 'quando il setaccio ha scelto, l\'app ricorda che accenderà la fiamma', promessa);
+await app.waitForFunction(() => document.querySelectorAll('#foglio .tessera').length >= 2 && !document.getElementById('fiamma').hidden, null, { timeout: 240000 })
+  .then(() => controlla(true, 'e quando l\'occhio ha finito, la fiamma parte da sola'), () => controlla(false, 'e quando l\'occhio ha finito, la fiamma parte da sola'));
 
 controlla(fuori.length === 0, 'nessuna richiesta esce dal computer', fuori.join(' '));
 controlla(errori.length === 0, 'nessun errore nella pagina', errori.join(' | '));

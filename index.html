@@ -738,7 +738,7 @@ body.con-cerchio .piede { visibility: hidden; }
 
 <dialog class="scheda" id="scheda-info" aria-labelledby="titolo-info">
   <h2 id="titolo-info" tabindex="-1">Phoenix NeoCollage</h2>
-  <p class="scheda-versione">Versione 1.8.0</p>
+  <p class="scheda-versione">Versione 1.8.1</p>
   <h3>Come si usa</h3>
   <ol class="scheda-elenco">
     <li><strong>Il cielo.</strong> Apri la cartella delle tue foto: diventano stelle, raccolte in costellazioni. Scegli una costellazione, oppure le stelle una per una. Col mouse puoi anche trascinare un riquadro sopra più stelle.</li>
@@ -2936,7 +2936,8 @@ async function avviaSetaccio() {
     for (const b of cenere.braci) segnaBrace(b);
     ridaiRuoli();
     aggiornaMisura(false);
-    misuraAvviso.textContent = `Hai scelto ${cenere.braci.length} foto, ma un collage ne tiene al massimo ${MASSIMO_BRACI}. Ne ho accese ${prese.size}, prese lungo tutto il tempo: le altre aspettano spente.`;
+    misuraAvviso.textContent = `Hai scelto ${cenere.braci.length} foto, ma un collage ne tiene al massimo ${MASSIMO_BRACI}. Ne ho accese ${prese.size}, prese lungo tutto il tempo: le altre aspettano spente.`
+      + (fiamma.inAttesa ? ' Quando l\'occhio ha finito, accendo la fiamma.' : '');
     annuncia(misuraAvviso.textContent);
     avviaOcchio();
     return;
@@ -2963,7 +2964,8 @@ async function avviaSetaccio() {
   if (conti.momento) parti.push(conti.momento === 1 ? 'una di un momento già raccontato' : `${conti.momento} di momenti già raccontati`);
   const scartate = motivi.size;
   misuraAvviso.textContent = `Hai scelto ${cenere.braci.length} foto: un collage ne tiene al massimo ${MASSIMO_BRACI}. `
-    + `Ne ho accese ${accese}, di momenti diversi${scartate ? `; ${scartate === 1 ? 'una è rimasta spenta' : `${scartate} sono rimaste spente`}: ${elenca(parti)}` : ''}.`;
+    + `Ne ho accese ${accese}, di momenti diversi${scartate ? `; ${scartate === 1 ? 'una è rimasta spenta' : `${scartate} sono rimaste spente`}: ${elenca(parti)}` : ''}.`
+    + (fiamma.inAttesa ? ' Quando l\'occhio ha finito, accendo la fiamma.' : '');
   annuncia(`Il setaccio ha scelto ${accese} braci su ${cenere.braci.length}.${riserve ? ` L'occhio guarda loro e ${riserve === 1 ? 'una riserva' : `${riserve} riserve`}.` : ''}`);
   avviaOcchio();
 }
@@ -4466,6 +4468,13 @@ function elementoDi(b, mediana, protagonista) {
 }
 
 function accendiFiamma() {
+  // Il setaccio sta ancora scegliendo: le braci non sono ancora accese. La fiamma aspetta e poi parte da sola.
+  if (setaccio.inCorso) {
+    fiamma.inAttesa = true;
+    misuraAvviso.textContent = 'Aspetto che il setaccio scelga le braci e che l\'occhio le guardi, poi accendo la fiamma.';
+    annuncia(misuraAvviso.textContent);
+    return;
+  }
   if (braciAccese() < 2) {
     misuraAvviso.textContent = 'Per un collage servono almeno due braci accese.';
     annuncia(misuraAvviso.textContent);
@@ -4478,7 +4487,7 @@ function accendiFiamma() {
     return;
   }
   fiamma.inAttesa = false;
-  if (/^Aspetto che l'occhio|^Per un collage/.test(misuraAvviso.textContent)) misuraAvviso.textContent = '';
+  if (/^Aspetto che|^Per un collage/.test(misuraAvviso.textContent)) misuraAvviso.textContent = '';
   nascondiSguardo();
   sezioneCenere.hidden = true;
   sezioneFiamma.hidden = false;
@@ -6043,7 +6052,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && volo.att
 // I salvataggi dopo il primo aggiornano lo stesso file. Dove il browser non sa scrivere nelle
 // cartelle, il file si scarica. Aprendo una cartella con un progetto, l'app chiede se riaprirlo.
 const FORMATO_PROGETTO = 1;
-const VERSIONE_APP = '1.8.0';
+const VERSIONE_APP = '1.8.1';
 const progetto = { file: null, nome: '', firma: null, salvando: false, portatile: false, inAttesa: null };
 const schedaProgetti = document.getElementById('scheda-progetti');
 const elencoProgetti = document.getElementById('elenco-progetti');

@@ -179,7 +179,8 @@ async function avviaSetaccio() {
     for (const b of cenere.braci) segnaBrace(b);
     ridaiRuoli();
     aggiornaMisura(false);
-    misuraAvviso.textContent = `Hai scelto ${cenere.braci.length} foto, ma un collage ne tiene al massimo ${MASSIMO_BRACI}. Ne ho accese ${prese.size}, prese lungo tutto il tempo: le altre aspettano spente.`;
+    misuraAvviso.textContent = `Hai scelto ${cenere.braci.length} foto, ma un collage ne tiene al massimo ${MASSIMO_BRACI}. Ne ho accese ${prese.size}, prese lungo tutto il tempo: le altre aspettano spente.`
+      + (fiamma.inAttesa ? ' Quando l\'occhio ha finito, accendo la fiamma.' : '');
     annuncia(misuraAvviso.textContent);
     avviaOcchio();
     return;
@@ -206,7 +207,8 @@ async function avviaSetaccio() {
   if (conti.momento) parti.push(conti.momento === 1 ? 'una di un momento già raccontato' : `${conti.momento} di momenti già raccontati`);
   const scartate = motivi.size;
   misuraAvviso.textContent = `Hai scelto ${cenere.braci.length} foto: un collage ne tiene al massimo ${MASSIMO_BRACI}. `
-    + `Ne ho accese ${accese}, di momenti diversi${scartate ? `; ${scartate === 1 ? 'una è rimasta spenta' : `${scartate} sono rimaste spente`}: ${elenca(parti)}` : ''}.`;
+    + `Ne ho accese ${accese}, di momenti diversi${scartate ? `; ${scartate === 1 ? 'una è rimasta spenta' : `${scartate} sono rimaste spente`}: ${elenca(parti)}` : ''}.`
+    + (fiamma.inAttesa ? ' Quando l\'occhio ha finito, accendo la fiamma.' : '');
   annuncia(`Il setaccio ha scelto ${accese} braci su ${cenere.braci.length}.${riserve ? ` L'occhio guarda loro e ${riserve === 1 ? 'una riserva' : `${riserve} riserve`}.` : ''}`);
   avviaOcchio();
 }

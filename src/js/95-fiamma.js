@@ -46,6 +46,13 @@ function elementoDi(b, mediana, protagonista) {
 }
 
 function accendiFiamma() {
+  // Il setaccio sta ancora scegliendo: le braci non sono ancora accese. La fiamma aspetta e poi parte da sola.
+  if (setaccio.inCorso) {
+    fiamma.inAttesa = true;
+    misuraAvviso.textContent = 'Aspetto che il setaccio scelga le braci e che l\'occhio le guardi, poi accendo la fiamma.';
+    annuncia(misuraAvviso.textContent);
+    return;
+  }
   if (braciAccese() < 2) {
     misuraAvviso.textContent = 'Per un collage servono almeno due braci accese.';
     annuncia(misuraAvviso.textContent);
@@ -58,7 +65,7 @@ function accendiFiamma() {
     return;
   }
   fiamma.inAttesa = false;
-  if (/^Aspetto che l'occhio|^Per un collage/.test(misuraAvviso.textContent)) misuraAvviso.textContent = '';
+  if (/^Aspetto che|^Per un collage/.test(misuraAvviso.textContent)) misuraAvviso.textContent = '';
   nascondiSguardo();
   sezioneCenere.hidden = true;
   sezioneFiamma.hidden = false;

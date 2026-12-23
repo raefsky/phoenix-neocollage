@@ -22,7 +22,7 @@ const fiamma = {
 };
 const proporzioneFoglio = () => proporzioneDi(fiamma.opzioni);
 
-const occhioFinito = () => cenere.occhioAssente || cenere.braci.every((b) => sguardoDi(b.foto) !== undefined || b.sguardoFallito);
+const occhioFinito = () => !setaccio.inCorso && (cenere.occhioAssente || daGuardare().every((b) => sguardoDi(b.foto) !== undefined || b.sguardoFallito));
 
 // Da una brace accesa, ciò che serve alla disposizione
 function elementoDi(b, mediana, protagonista) {

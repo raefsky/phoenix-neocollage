@@ -146,11 +146,14 @@ controlla(await pagina.locator('.stella[aria-pressed="true"]').count() === 40, '
 await pagina.click('#cmd-cadere');
 await pagina.waitForSelector('#cenere:not([hidden])');
 await finita();
+// più di 30: sceglie il setaccio (tappa S2), che dice quando ha finito
+await pagina.waitForFunction(() => /Ne ho accese/.test(document.getElementById('misura-avviso').textContent), null, { timeout: 30000 });
 await pagina.waitForTimeout(700);
 controlla(await pagina.locator('.brace').count() === 40 && await accese() === 30 && await spente() === 10, 'cadono 40 braci, ma se ne accendono 30');
 controlla((await avviso()).includes('al massimo 30'), 'si dice con calma perché', await avviso());
 const date = await pagina.$$eval('.brace[aria-pressed="true"]', (b) => b.map((x) => x.getAttribute('aria-label')));
-controlla(date.includes('foto 01.jpg') && date.includes('foto 40.jpg'), 'le 30 accese sono prese lungo tutto il tempo, dalla prima all\'ultima');
+const numeri = date.map((n) => Number(/(\d+)/.exec(n)[1]));
+controlla(Math.min(...numeri) <= 3 && Math.max(...numeri) >= 38, 'le 30 accese sono prese lungo tutto il tempo, dall\'inizio alla fine', `dalla ${Math.min(...numeri)} alla ${Math.max(...numeri)}`);
 controlla((await conto()).includes('Ricco'), 'con 30 braci il collage è «ricco»', await conto());
 const idSpenta = await pagina.locator('.brace.spenta').first().getAttribute('data-foto');
 const primaSpenta = pagina.locator(`.brace[data-foto="${idSpenta}"]`);

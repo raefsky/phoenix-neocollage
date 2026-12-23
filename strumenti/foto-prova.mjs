@@ -29,7 +29,7 @@ export async function scriviFotoProva(pagina, nomeCartella = 'Prova') {
   await scriviFoto(pagina, nomeCartella, FOTO_PROVA);
 }
 
-// Scrive le foto di un elenco qualsiasi: { nome, scena, w, h, data?, quasi?, mossa? }.
+// Scrive le foto di un elenco qualsiasi: { nome, scena, w, h, data?, quasi?, mossa?, variante? }.
 // Senza data la foto non ha il blocco EXIF, come una foto passata per un programma che lo toglie.
 // Un nome che finisce in .png fa una PNG, che non ha mai la data di scatto.
 export const SCENE = ['mare', 'ritratto', 'gruppo', 'bordo', 'montagna', 'fiori', 'faro', 'citta', 'festa', 'torta', 'strisce'];
@@ -136,6 +136,14 @@ export async function scriviFoto(pagina, nomeCartella, elenco) {
       const tela = document.createElement('canvas'); tela.width = f.w; tela.height = f.h;
       const g = tela.getContext('2d');
       scene[f.scena](g, f.w, f.h);
+      // Una variante della stessa scena: inquadrata più da vicino e con un'altra luce, come due foto
+      // dello stesso posto fatte in momenti diversi (variante: un numero da 1 in su)
+      if (f.variante) {
+        const copia = document.createElement('canvas'); copia.width = f.w; copia.height = f.h; copia.getContext('2d').drawImage(tela, 0, 0);
+        const z = 1.12 + (f.variante % 4) * 0.1, dx = ((f.variante * 37) % 100) / 100, dy = ((f.variante * 61) % 100) / 100;
+        g.drawImage(copia, -dx * f.w * (z - 1), -dy * f.h * (z - 1), f.w * z, f.h * z);
+        g.fillStyle = `hsla(${(f.variante * 67) % 360}, 70%, 50%, .16)`; g.fillRect(0, 0, f.w, f.h);
+      }
       // La quasi uguale è spostata di poco e un filo più chiara, come due scatti di fila
       if (f.quasi) { g.drawImage(tela, 6, 0); g.fillStyle = 'rgba(255,255,255,.04)'; g.fillRect(0, 0, f.w, f.h); }
       // La mossa è sfocata in orizzontale, come una mano che trema

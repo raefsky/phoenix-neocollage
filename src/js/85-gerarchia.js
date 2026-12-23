@@ -69,7 +69,7 @@ function assegnaRuoli() {
   const accese = cenere.braci.filter((b) => b.accesa);
   for (const b of cenere.braci) b.ruolo = null;
   const scelta = accese.find((b) => b.foto.id === cenere.protagonista);
-  const pronte = cenere.braci.every((b) => b.valutazione);
+  const pronte = daGuardare().every((b) => b.valutazione);
   if (!pronte) { if (scelta) scelta.ruolo = 'protagonista'; return; }
   const ordine = [...accese].sort((a, b) => b.valutazione.punti - a.valutazione.punti || a.foto.data - b.foto.data);
   const protagonista = scelta || ordine[0];
@@ -95,6 +95,8 @@ function perche(b) {
   const scelta = b.foto.id === cenere.protagonista;
   if (!b.accesa) {
     if (b.spentaDallOcchio) return `L'ho spenta perché ${b.spentaDallOcchio}. Se la vuoi, riaccendila.`;
+    if (cenere.motivi.has(b.foto.id)) return `Il setaccio l'ha lasciata spenta: ${cenere.motivi.get(b.foto.id)}. Se la vuoi, riaccendila.`;
+    if (b.riserva) return 'È una riserva: se l\'occhio spegne una delle accese, al suo posto accendo una riserva.';
     return 'È spenta: non entrerà nel collage.';
   }
   const pregi = v?.pregi.length ? elenca(v.pregi.slice(0, 3)) : '';

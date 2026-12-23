@@ -430,6 +430,11 @@ function guarda(bitmap) {
   r.ms = Date.now() - t0;
   return r;
 }
+// Le misure del setaccio: nitidezza, luce, impronta e colori, senza modelli
+function misuraVeloce(bitmap) {
+  const gr = grigi(bitmap, 360);
+  return { nitidezza: nitidezza(gr), luce: luce(gr), impronta: impronta(bitmap), colori: coloriPiccoli(bitmap) };
+}
 const VIVI = new Set(['person', 'bird', 'cat', 'dog', 'horse', 'sheep', 'cow', 'elephant', 'bear', 'zebra', 'giraffe']);
 
 // ---------- Il lavoratore ----------
@@ -450,6 +455,19 @@ if (typeof self !== 'undefined' && typeof self.postMessage === 'function' && typ
         self.postMessage({ tipo: 'sguardo', id: m.id, r });
       } catch (err) {
         self.postMessage({ tipo: 'sguardo', id: m.id, errore: String(err) });
+      }
+      return;
+    }
+    // Il setaccio (tappa S2): solo le misure senza modelli, sulla miniatura che il cielo ha già.
+    // Pochi millesimi di secondo per foto: si fa su tutte, anche su mille.
+    if (m.tipo === 'misura') {
+      try {
+        const bitmap = await createImageBitmap(m.file);
+        const r = misuraVeloce(bitmap);
+        bitmap.close();
+        self.postMessage({ tipo: 'misura', id: m.id, r });
+      } catch (err) {
+        self.postMessage({ tipo: 'misura', id: m.id, errore: String(err) });
       }
       return;
     }

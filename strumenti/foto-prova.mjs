@@ -29,7 +29,8 @@ export async function scriviFotoProva(pagina, nomeCartella = 'Prova') {
   await scriviFoto(pagina, nomeCartella, FOTO_PROVA);
 }
 
-// Scrive le foto di un elenco qualsiasi: { nome, scena, w, h, data?, quasi?, mossa?, variante? }.
+// Scrive le foto di un elenco qualsiasi: { nome, scena, w, h, data?, quasi?, mossa?, variante?, occhi?, bocca? }.
+// occhi: 'chiusi' e bocca: 'seria' cambiano i visi disegnati.
 // Senza data la foto non ha il blocco EXIF, come una foto passata per un programma che lo toglie.
 // Un nome che finisce in .png fa una PNG, che non ha mai la data di scatto.
 export const SCENE = ['mare', 'ritratto', 'gruppo', 'bordo', 'montagna', 'fiori', 'faro', 'citta', 'festa', 'torta', 'strisce'];
@@ -47,14 +48,24 @@ export async function scriviFoto(pagina, nomeCartella, elenco) {
       g.strokeStyle = '#3a2a20'; g.lineWidth = r * 0.07; g.lineCap = 'round';
       for (const d of [-1, 1]) {
         g.beginPath(); g.moveTo(cx + d * r * 0.15, cy - r * 0.32); g.quadraticCurveTo(cx + d * r * 0.32, cy - r * 0.42, cx + d * r * 0.5, cy - r * 0.3); g.stroke();
-        g.fillStyle = '#f4f0ea'; g.beginPath(); g.ellipse(cx + d * r * 0.32, cy - r * 0.12, r * 0.15, r * 0.08, 0, 0, 7); g.fill();
-        g.fillStyle = '#3d2b1f'; g.beginPath(); g.arc(cx + d * r * 0.32, cy - r * 0.12, r * 0.065, 0, 7); g.fill();
+        if (faccia.occhi === 'chiusi') {
+          // occhi chiusi: solo la riga delle ciglia, appena curva verso il basso
+          g.strokeStyle = '#3a2a20'; g.lineWidth = r * 0.035;
+          g.beginPath(); g.moveTo(cx + d * r * 0.17, cy - r * 0.13); g.quadraticCurveTo(cx + d * r * 0.32, cy - r * 0.06, cx + d * r * 0.47, cy - r * 0.13); g.stroke();
+          g.strokeStyle = '#3a2a20'; g.lineWidth = r * 0.07;
+        } else {
+          g.fillStyle = '#f4f0ea'; g.beginPath(); g.ellipse(cx + d * r * 0.32, cy - r * 0.12, r * 0.15, r * 0.08, 0, 0, 7); g.fill();
+          g.fillStyle = '#3d2b1f'; g.beginPath(); g.arc(cx + d * r * 0.32, cy - r * 0.12, r * 0.065, 0, 7); g.fill();
+        }
       }
       g.strokeStyle = 'rgba(90,50,30,.5)'; g.lineWidth = r * 0.04;
       g.beginPath(); g.moveTo(cx, cy - r * 0.05); g.lineTo(cx - r * 0.08, cy + r * 0.25); g.lineTo(cx + r * 0.05, cy + r * 0.28); g.stroke();
       g.strokeStyle = '#a8453c'; g.lineWidth = r * 0.07;
-      g.beginPath(); g.arc(cx, cy + r * 0.38, r * 0.22, 0.2 * Math.PI, 0.8 * Math.PI); g.stroke();
+      // la bocca seria è una riga dritta; quella che sorride è un arco
+      if (faccia.bocca === 'seria') { g.beginPath(); g.moveTo(cx - r * 0.17, cy + r * 0.47); g.lineTo(cx + r * 0.17, cy + r * 0.47); g.stroke(); }
+      else { g.beginPath(); g.arc(cx, cy + r * 0.38, r * 0.22, 0.2 * Math.PI, 0.8 * Math.PI); g.stroke(); }
     };
+    let faccia = {};
     const pelli = [['#f1c9a5', '#c98f6a'], ['#8d5a3b', '#5a3822'], ['#f5d6b8', '#d2a07d'], ['#c68e63', '#8a5a3a']];
 
     // Ogni scena si disegna nella misura della foto: W e H possono cambiare
@@ -135,6 +146,7 @@ export async function scriviFoto(pagina, nomeCartella, elenco) {
     for (const f of elenco) {
       const tela = document.createElement('canvas'); tela.width = f.w; tela.height = f.h;
       const g = tela.getContext('2d');
+      faccia = { occhi: f.occhi, bocca: f.bocca };
       scene[f.scena](g, f.w, f.h);
       // Una variante della stessa scena: inquadrata più da vicino e con un'altra luce, come due foto
       // dello stesso posto fatte in momenti diversi (variante: un numero da 1 in su)

@@ -71,6 +71,7 @@ node strumenti/prova-esporta.mjs
 node strumenti/prova-tante.mjs
 node strumenti/prova-setaccio.mjs
 node strumenti/prova-battesimo.mjs
+node strumenti/prova-volti.mjs
 node strumenti/prova-grandi.mjs
 node strumenti/prova-percorso.mjs
 ```
@@ -88,6 +89,8 @@ Nell'app l'occhio si prepara in `src/js/45-occhio.js`: due lavoratori, ciascuno 
 La pagina `prototipi/occhio.html` mette a confronto i due modelli sulle foto di una cartella. `prova-occhio.mjs` prova la pagina e l'occhio nell'app con le foto disegnate: i volti, la foto mossa, le due quasi uguali e la luce si trovano anche lì; i modelli A e B, fatti per le foto vere, sui disegni non riconoscono quasi niente, quindi per loro la prova controlla che rispondano, non che cosa rispondono.
 
 Il battesimo delle costellazioni (tappa 4c) sta in `src/js/72-battesimo.js`. Appena il cielo si apre, prende le tre foto più nitide di ogni costellazione con le misure veloci del setaccio (che restano in memoria e servono poi al setaccio) e le dà all'occhio. `temaComune` sceglie la cosa vista in almeno due foto su tre: un tema preciso vince sulle persone; per le persone dice «In compagnia» se ci sono gruppi, altrimenti «Le persone care». Il nome dalla data resta in `c.nomeData`; `c.fisso` segna i nomi cambiati a mano o tornati da un progetto, che non si toccano. Nella cenere `fermaBattesimo` lo ferma; tornando al cielo riprende solo le costellazioni non ancora battezzate. Sulle foto disegnate il modello A non riconosce i luoghi, quindi `prova-battesimo.mjs` prova i temi con sguardi inventati e, nell'app, che i nomi cambino, che il nome scritto a mano resti e che la cenere funzioni come prima.
+
+Occhi e sorrisi (decisione N8) si misurano nel motore, in `guardaVolto`, sui cinque punti di YuNet: il volto si guarda nella foto intera, girato come la riga degli occhi, con la distanza fra gli occhi come unità. Per gli occhi conta la colonna scura più alta vicino al punto dell'occhio (aperti: iride e pupilla; chiusi: la riga delle ciglia); per la bocca, quanto la riga più scura scende al centro rispetto ai lati, quanto è larga e quanti punti chiari e poco colorati (i denti) mostra. `profondita` confronta la nitidezza della parte importante con il resto. I giudizi (`occhiChiusi`, `sorride`, `composizione`) stanno nella pagina, in `85-gerarchia.js`, così si possono ritoccare senza rifare gli sguardi. I visi disegnati da `foto-prova.mjs` hanno due varianti, `occhi: 'chiusi'` e `bocca: 'seria'`; su quei disegni i punti di YuNet non sono sempre precisi, quindi `prova-volti.mjs` chiede che la maggior parte dei sorrisi e degli occhi chiusi sia riconosciuta, e che nessun viso serio o con gli occhi aperti sia scambiato.
 
 ## La gerarchia
 

@@ -296,7 +296,7 @@ function cercaVolti(rete, bitmap, lato) {
     const [od, os, naso] = f.segni, occhi = Math.hypot(os[0] - od[0], os[1] - od[1]) || 1e-6;
     const sguardo = (naso[0] - (od[0] + os[0]) / 2) / occhi;
     return { x: +x.toFixed(4), y: +y.toFixed(4), w: +(Math.min(1, f.x + f.w) - x).toFixed(4), h: +(Math.min(1, f.y + f.h) - y).toFixed(4),
-      punti: +f.punti.toFixed(3), sguardo: +sguardo.toFixed(2) };
+      punti: +f.punti.toFixed(3), sguardo: +sguardo.toFixed(2), segni: f.segni };
   });
 }
 
@@ -393,6 +393,89 @@ function parteImportante({ l, w, h, px }) {
   return { x: x0 / gw, y: y0 / gh, w: (x1 - x0) / gw, h: (y1 - y0) / gh };
 }
 
+// ---------- Occhi aperti e sorrisi (decisione N8: misure del codice, senza modelli nuovi) ----------
+// Dai cinque punti di YuNet: si guarda il volto nella foto intera, girato come la riga degli occhi,
+// con la distanza fra gli occhi come unità di misura. Torna le misure, oppure null se il volto è
+// troppo piccolo o di profilo: allora non si dice niente.
+function guardaVolto(bitmap, v) {
+  const W = bitmap.width, H = bitmap.height;
+  const [od, os, , bd, bs] = v.segni.map(([x, y]) => [x * W, y * H]);
+  const d = Math.hypot(os[0] - od[0], os[1] - od[1]);
+  if (d < 20 || Math.abs(v.sguardo) > 0.35) return null;
+  // la riga degli occhi (u) e la direzione verso la bocca (g)
+  const u = [(os[0] - od[0]) / d, (os[1] - od[1]) / d], g = [-u[1], u[0]];
+  // un ritaglio del volto, ridotto in modo che fra gli occhi ci siano 48 punti
+  const s = Math.min(1, 48 / d);
+  const xs = [od[0], os[0], bd[0], bs[0]], ys = [od[1], os[1], bd[1], bs[1]];
+  const x0 = Math.max(0, Math.min(...xs) - 0.7 * d), y0 = Math.max(0, Math.min(...ys) - 0.7 * d);
+  const x1 = Math.min(W, Math.max(...xs) + 0.7 * d), y1 = Math.min(H, Math.max(...ys) + 0.7 * d);
+  const cw = Math.max(2, Math.round((x1 - x0) * s)), ch = Math.max(2, Math.round((y1 - y0) * s));
+  const tela = new OffscreenCanvas(cw, ch);
+  const c = tela.getContext('2d', { willReadFrequently: true });
+  c.drawImage(bitmap, x0, y0, x1 - x0, y1 - y0, 0, 0, cw, ch);
+  const px = c.getImageData(0, 0, cw, ch).data;
+  // un punto del volto: da un centro, a passi di «distanza fra gli occhi» lungo u e g
+  const punto = (centro, a, b) => {
+    const x = Math.round((centro[0] + (a * u[0] + b * g[0]) * d - x0) * s), y = Math.round((centro[1] + (a * u[1] + b * g[1]) * d - y0) * s);
+    if (x < 0 || y < 0 || x >= cw || y >= ch) return null;
+    const i = (y * cw + x) * 4;
+    return [0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2], Math.max(px[i], px[i + 1], px[i + 2]) - Math.min(px[i], px[i + 1], px[i + 2])];
+  };
+  const zona = (centro, a0, a1, b0, b1) => {
+    const passo = 1 / 48, fuori = [];
+    for (let b = b0; b <= b1; b += passo) for (let a = a0; a <= a1; a += passo) { const p = punto(centro, a, b); if (p) fuori.push(p); }
+    return fuori;
+  };
+  const media = (l) => l.reduce((t, p) => t + p[0], 0) / (l.length || 1);
+  // la pelle: le guance, sotto gli occhi
+  const pelle = media([...zona(od, -0.12, 0.12, 0.38, 0.52), ...zona(os, -0.12, 0.12, 0.38, 0.52)]);
+  if (pelle < 25) return null;
+  // Gli occhi: aperti, si vede la parte scura (iride e pupilla), alta un quinto della distanza fra gli occhi;
+  // chiusi, solo la riga sottile delle ciglia. Si misura la colonna scura più alta vicino al punto dell'occhio.
+  const altezzaScura = (centro) => {
+    let meglio = 0;
+    for (let a = -0.18; a <= 0.18; a += 1 / 48) {
+      let corsa = 0;
+      for (let b = -0.18; b <= 0.18; b += 1 / 48) {
+        const p = punto(centro, a, b);
+        corsa = p && p[0] < pelle * 0.6 ? corsa + 1 : 0;
+        if (corsa > meglio) meglio = corsa;
+      }
+    }
+    return meglio / 48;
+  };
+  const occhi = [altezzaScura(od), altezzaScura(os)];
+  // La bocca: in un sorriso la riga delle labbra scende al centro e sale ai lati; a volte si vedono i denti
+  const centro = [(bd[0] + bs[0]) / 2, (bd[1] + bs[1]) / 2];
+  const larga = Math.hypot(bs[0] - bd[0], bs[1] - bd[1]) / d;
+  const rigaScura = (a) => {
+    let riga = 0, piuScuro = Infinity;
+    for (let b = -0.2; b <= 0.25; b += 1 / 48) {
+      const l = zona(centro, a - 0.03, a + 0.03, b, b);
+      const m = media(l);
+      if (l.length && m < piuScuro) { piuScuro = m; riga = b; }
+    }
+    return riga;
+  };
+  const riga = rigaScura(0) - (rigaScura(-0.3 * larga) + rigaScura(0.3 * larga)) / 2;
+  const bocca = zona(centro, -0.35 * larga, 0.35 * larga, -0.05, 0.12);
+  const denti = bocca.filter((p) => p[0] > pelle * 1.1 && p[1] < 45).length / (bocca.length || 1);
+  return { distanza: Math.round(d), occhi: occhi.map((x) => +x.toFixed(3)), larga: +larga.toFixed(2), riga: +riga.toFixed(3), denti: +denti.toFixed(3) };
+}
+
+// Lo sfondo morbido: quanto la parte importante è più nitida del resto della foto
+function profondita({ l, w, h }, parte) {
+  const dentro = [0, 0, 0], fuori = [0, 0, 0];
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x, v = l[i - 1] + l[i + 1] + l[i - w] + l[i + w] - 4 * l[i];
+    const qui = x / w >= parte.x && x / w <= parte.x + parte.w && y / h >= parte.y && y / h <= parte.y + parte.h ? dentro : fuori;
+    qui[0] += v; qui[1] += v * v; qui[2]++;
+  }
+  const dev = ([s, q, n]) => (n ? Math.sqrt(Math.max(0, q / n - (s / n) ** 2)) : 0);
+  if (dentro[2] < 50 || fuori[2] < 50) return null;
+  return +(dev(dentro) / Math.max(0.5, dev(fuori))).toFixed(2);
+}
+
 // I pixel di una foto stirata in un quadrato, per i modelli A e B
 function quadrato(bitmap, lato) {
   const tela = new OffscreenCanvas(lato, lato);
@@ -427,6 +510,12 @@ function guarda(bitmap) {
     const p = parteImportante(grigi(bitmap, 96));
     r.parte = { x: +p.x.toFixed(4), y: +p.y.toFixed(4), w: +p.w.toFixed(4), h: +p.h.toFixed(4), da: 'dettagli' };
   }
+  // Occhi e sorrisi di ogni volto; i cinque punti non servono più alla pagina
+  for (const v of r.volti) {
+    try { v.misure = guardaVolto(bitmap, v); } catch { v.misure = null; }
+    delete v.segni;
+  }
+  r.profondita = profondita(gr, r.parte);
   r.ms = Date.now() - t0;
   return r;
 }
